@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8b5528">
+  <meta name="description" content="改书 Blast：4×4 技能格、每轮三张红书，经典 4 关、挑战 100 关，梦幻西游式点击打书小游戏。">
+  <title>改书 Blast</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app"></main>
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:#b6783f;color:#fff4d4;font-family:sans-serif;text-align:center;">
+      改书 Blast 需要启用 JavaScript 才能运行。
+    </p>
+  </noscript>
+
+  <script src="generated/cbg-skills.js"></script>
+  <script src="config/skill-order.js"></script>
+  <script src="config/rules.js"></script>
+  <script src="config/conflicts.js"></script>
+  <script src="config/stages.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

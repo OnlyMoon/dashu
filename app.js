@@ -1,0 +1,2397 @@
+(function () {
+  'use strict';
+
+  const root = document.getElementById('app');
+  const fxLayer = document.getElementById('fx-layer');
+  const modalRoot = document.getElementById('modal-root');
+  const toastRoot = document.getElementById('toast-root');
+
+  const DATA = window.CBG_GAME_SKILLS;
+  const ORDER = window.GAME_SKILL_ORDER;
+  const RULES = window.GAME_RULE_CONFIG;
+  const CONFLICTS = window.GAME_SKILL_CONFLICTS;
+  const STAGE_DATA = window.GAME_STAGE_DATA;
+  const STAGE_DATA_ERROR = window.GAME_STAGE_ERROR;
+
+  function fatal(message) {
+    root.innerHTML = `
+      <div class="screen" style="justify-content:center">
+        <section class="modal-panel" style="margin:auto;width:100%">
+          <h1 class="modal-title" style="margin-right:0">加载失败</h1>
+          <p class="confirm-message">${esc(message)}</p>
+        </section>
+      </div>`;
+  }
+
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, (ch) => ESC_MAP[ch]);
+  }
+
+  if (!DATA || !Array.isArray(DATA.skills) || !ORDER || !RULES || !Array.isArray(CONFLICTS) || !window.RuleEngine) {
+    fatal('技能数据或规则模块没有加载成功，请刷新页面重试。');
+    return;
+  }
+  if (!STAGE_DATA || !Array.isArray(STAGE_DATA.challenge) || !Array.isArray(STAGE_DATA.classic) || !Array.isArray(STAGE_DATA.challengeChapters)) {
+    fatal(`关卡数据加载失败：${STAGE_DATA_ERROR || 'config/stages.js 未正确加载'}`);
+    return;
+  }
+
+  const engine = (function () {
+    try {
+      return window.RuleEngine.createGameEngine({
+        skills: DATA.skills,
+        skillOrder: ORDER,
+        ruleConfig: RULES,
+        conflicts: CONFLICTS,
+        rng: Math.random,
+      });
+    } catch (err) {
+      fatal(`规则引擎初始化失败：${err && err.message ? err.message : String(err)}`);
+      return null;
+    }
+  })();
+  if (!engine) return;
+
+  // 经典指定关卡（forceBlue）用的“必定顶蓝”引擎：无冲突跳位，用固定随机数指向蓝格。
+  let forcedBlueRngValue = 0.5;
+  const forcedBlueEngine = (function () {
+    try {
+      return window.RuleEngine.createGameEngine({
+        skills: DATA.skills,
+        skillOrder: ORDER,
+        ruleConfig: RULES,
+        conflicts: [],
+        rng: () => forcedBlueRngValue,
+      });
+    } catch (err) {
+      console.error(err);
+      return null;
+    }
+  })();
+
+  const SKILLS = new Map(DATA.skills.map((s) => [s.name, s]));
+  const STORAGE_KEY = 'gaishu-blast:v1';
+  const CHALLENGE_STAGES = STAGE_DATA.challenge;
+  const CLASSIC_STAGES = STAGE_DATA.classic;
+  const CHALLENGE_CHAPTERS = STAGE_DATA.challengeChapters;
+
+  const STAGE_MAPS = {
+    classic: new Map(CLASSIC_STAGES.map((stage) => [stage.index, stage])),
+    challenge: new Map(CHALLENGE_STAGES.map((stage) => [stage.index, stage])),
+  };
+  const CHAPTER_MAP = new Map(CHALLENGE_CHAPTERS.map((chapter) => [chapter.index, chapter]));
+  const CHALLENGE_STAGE_COUNT = CHALLENGE_STAGES.length;
+  const CLASSIC_STAGE_COUNT = CLASSIC_STAGES.length;
+  const CHALLENGE_CHAPTER_COUNT = CHALLENGE_CHAPTERS.length;
+  const CHALLENGE_FIRST_N = CHALLENGE_STAGES[0].n;
+  const CHALLENGE_LAST_N = CHALLENGE_STAGES[CHALLENGE_STAGES.length - 1].n;
+  const CLASSIC_FIRST_N = CLASSIC_STAGES[0].n;
+  const CLASSIC_LAST_N = CLASSIC_STAGES[CLASSIC_STAGES.length - 1].n;
+  const VISIBLE_SLOTS = Number(RULES.visibleSlots) || Number(STAGE_DATA.grid && STAGE_DATA.grid.capacity) || 16;
+  const MAX_SPECIALS = Number(STAGE_DATA.limits && STAGE_DATA.limits.maxSpecials) || 3;
+  const CYCLE_WINDOW = Number(RULES.cycleWindow) || 3;
+
+  const PRIMARY_LABELS = {
+    cover: '覆盖',
+    front: '插入·前推',
+    back: '插入·后推',
+    jump: '跳位',
+  };
+
+  // 连续顶掉蓝书的连击档位：2 连起飘字，5 连及以上封顶。
+  const COMBO_TIERS = [
+    { min: 2, key: 'great', label: 'GREAT!', rings: 1, sparks: 12, palette: ['#ffe78e', '#ffc44f', '#fff7d8'] },
+    { min: 3, key: 'excellent', label: 'EXCELLENT!', rings: 1, sparks: 16, palette: ['#ffd76a', '#ff9d3e', '#fff2c7'] },
+    { min: 4, key: 'amazing', label: 'AMAZING!', rings: 2, sparks: 20, palette: ['#ffd47a', '#ff7d5c', '#ff4358', '#fff1d0'] },
+    { min: 5, key: 'unbelievable', label: 'UNBELIEVABLE!', rings: 2, sparks: 28, palette: ['#ffe27a', '#ff7a8a', '#c79bff', '#7fe7ff', '#fff6cf'] },
+  ];
+
+  function comboTierFor(combo) {
+    let tier = null;
+    for (const entry of COMBO_TIERS) {
+      if (combo >= entry.min) tier = entry;
+    }
+    return tier;
+  }
+
+  // 插入·前推 / 插入·后推的滑动时长；被推动的图标统一同时移动。
+  const PUSH_MOVE_MS = 460;
+
+  // 点击兽决 → 飞入落点 → 推书 / 覆盖落位 的阶段节奏。
+  const CARD_FLIGHT_MS = 230;
+  const CARD_INSERT_END_SCALE = 0.32;
+  const INSERT_START_SCALE = 0.26;
+  const COVER_REVEAL_DELAY_MS = 70;
+  const COVER_HOLD_MS = 400;
+
+  const ICONS = {
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.61-.22l-2.39.96a7.03 7.03 0 00-1.62-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.59.24-1.13.55-1.62.94l-2.39-.96a.5.5 0 00-.61.22L2.65 8.84a.5.5 0 00.12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 00-.12.64l1.92 3.32c.14.24.43.34.68.22l2.39-.96c.49.39 1.03.71 1.62.94l.36 2.54c.05.25.26.42.5.42h3.84c.25 0 .46-.17.5-.42l.36-2.54c.59-.24 1.13-.55 1.62-.94l2.39.96c.25.12.55.02.68-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1112 8.5a3.5 3.5 0 010 7z"/></svg>',
+    crown: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.6-9-4.5 3.7L12 6l-2.9 6.7L4.6 9z"/><rect x="3" y="19" width="18" height="2" rx="1"/></svg>',
+    scroll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  };
+
+  function petPortraitSvg() {
+    return `
+      <svg class="pet-portrait" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="pet-bg" cx="50%" cy="34%" r="72%">
+            <stop offset="0%" stop-color="#2f6e65"/>
+            <stop offset="54%" stop-color="#143442"/>
+            <stop offset="100%" stop-color="#07131d"/>
+          </radialGradient>
+          <linearGradient id="pet-face" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fff0bb"/>
+            <stop offset="48%" stop-color="#f4ba52"/>
+            <stop offset="100%" stop-color="#9e4c1d"/>
+          </linearGradient>
+          <linearGradient id="pet-horn" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#d6f7e6"/>
+            <stop offset="100%" stop-color="#2d7d70"/>
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="56" fill="url(#pet-bg)" stroke="#d4a553" stroke-width="2.4"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,226,166,.16)" stroke-width="1"/>
+        <path d="M33 51L18 19l27 15z" fill="url(#pet-horn)" stroke="#dcae5c" stroke-width="2"/>
+        <path d="M87 51l15-32-27 15z" fill="url(#pet-horn)" stroke="#dcae5c" stroke-width="2"/>
+        <path d="M29 50Q60 34 91 50l-7 29Q75 98 60 104 45 98 36 79z" fill="url(#pet-face)" stroke="#5b2a12" stroke-width="3"/>
+        <path d="M60 43l7 11-7 11-7-11z" fill="#b43327" stroke="#ffe5a8" stroke-width="1.3"/>
+        <path d="M40 66q7-6 14 0-7 5-14 0z" fill="#20110a"/>
+        <path d="M80 66q-7-6-14 0 7 5 14 0z" fill="#20110a"/>
+        <circle cx="47" cy="66" r="2" fill="#ffe9aa"/>
+        <circle cx="73" cy="66" r="2" fill="#ffe9aa"/>
+        <path d="M54 78q6 4 12 0-3 9-6 10-3-1-6-10z" fill="#742319"/>
+        <path d="M48 91q12 8 24 0" fill="none" stroke="#5b2a12" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M29 78q-11 7-12 18M91 78q11 7 12 18" fill="none" stroke="#d9ae60" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+        <path d="M22 37q9 5 14 2M98 37q-9 5-14 2" fill="none" stroke="#78d4b7" stroke-width="1.7" stroke-linecap="round" opacity=".65"/>
+      </svg>`;
+  }
+
+  // 胜利界面的神兽：沿用打书台上灵宠的金面、青角、赤宝，补上鬃焰、光翼与兽身，
+  // 让它一眼就能认出是“刚才被打书的那只”。
+  function divineBeastSvg() {
+    const goldAngles = [-158, -122, -86, -50, -16, 20, 54, 90, 126, 160];
+    const jadeAngles = [-140, -104, -68, -32, 2, 38, 72, 108, 144];
+    const goldMane = goldAngles.map((angle, i) => {
+      const flip = i % 2 ? 1 : -1;
+      const top = i % 3 === 0 ? 4 : 12;
+      const delay = (-(i * 0.21)).toFixed(2);
+      return `<g transform="rotate(${angle} 180 122)"><path class="beast-mane-petal mane-gold" style="animation-delay:${delay}s" d="M180 ${top} C${197 + flip * 3} ${top + 28} ${201 - flip * 2} ${top + 62} 180 ${top + 92} C${159 + flip * 2} ${top + 62} ${163 - flip * 3} ${top + 28} 180 ${top} Z" fill="url(#beastManeGold)" stroke="#8b3f17" stroke-width="1.7" stroke-linejoin="round"/></g>`;
+    }).join('');
+    const jadeMane = jadeAngles.map((angle, i) => {
+      const flip = i % 2 ? 2 : -2;
+      const delay = (-(i * 0.19)).toFixed(2);
+      return `<g transform="rotate(${angle} 180 122)"><path class="beast-mane-petal mane-jade" style="animation-delay:${delay}s" d="M180 34 C${190 - flip} 52 ${193 + flip} 76 180 97 C${167 + flip} 76 ${170 - flip} 52 180 34 Z" fill="url(#beastManeJade)" opacity=".92"/></g>`;
+    }).join('');
+    const wingMarkup = `
+      <path d="M140 166 C113 153 80 135 23 92 C58 102 84 111 106 120 C82 94 55 57 42 22 C77 51 105 82 126 110 C112 80 104 50 105 22 C126 55 141 96 149 134 Z" fill="url(#beastWing)" opacity=".9" stroke="#ffdf99" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M132 151 C108 136 82 115 59 88 C84 102 104 113 122 125 C113 104 107 84 108 63 C122 88 134 114 139 144 Z" fill="url(#beastWingJade)" opacity=".72"/>
+      <path d="M45 28 C75 57 98 85 118 113" fill="none" stroke="#fff1c4" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>
+      <path d="M63 62 C88 84 105 104 119 123" fill="none" stroke="#ffe5a6" stroke-width="1" stroke-linecap="round" opacity=".42"/>`;
+    const pawMarkup = `
+      <path d="M110 224 C90 223 73 236 70 253 C67 271 82 283 102 281 C121 279 132 264 129 247 C127 233 121 225 110 224 Z" fill="url(#beastBody)" stroke="#59280f" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M83 264 C84 271 85 276 88 281 M97 271 C98 278 99 282 101 286 M112 266 C114 273 115 278 114 283" fill="none" stroke="#ffe7b2" stroke-width="2.3" stroke-linecap="round"/>`;
+    return `
+      <svg class="beast-svg" viewBox="0 0 360 300" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="beastManeGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fff5d4"/>
+            <stop offset="46%" stop-color="#ffc85f"/>
+            <stop offset="100%" stop-color="#b6541d"/>
+          </linearGradient>
+          <linearGradient id="beastManeJade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ecfff8"/>
+            <stop offset="45%" stop-color="#6fd9b9"/>
+            <stop offset="100%" stop-color="#1c6b70"/>
+          </linearGradient>
+          <linearGradient id="beastWing" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fff3c9"/>
+            <stop offset="48%" stop-color="#ffc968"/>
+            <stop offset="100%" stop-color="#4fb39d"/>
+          </linearGradient>
+          <linearGradient id="beastWingJade" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e4fff6"/>
+            <stop offset="55%" stop-color="#58c8ab"/>
+            <stop offset="100%" stop-color="#17636d"/>
+          </linearGradient>
+          <linearGradient id="beastBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffe6a4"/>
+            <stop offset="52%" stop-color="#e5a03e"/>
+            <stop offset="100%" stop-color="#8c3c1a"/>
+          </linearGradient>
+          <linearGradient id="beastChest" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fff0c0"/>
+            <stop offset="55%" stop-color="#f3ba5d"/>
+            <stop offset="100%" stop-color="#c16a2a"/>
+          </linearGradient>
+          <linearGradient id="beastHorn" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#d9f9ea"/>
+            <stop offset="56%" stop-color="#54ba9e"/>
+            <stop offset="100%" stop-color="#1b5f67"/>
+          </linearGradient>
+          <linearGradient id="beastFace" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fff1bf"/>
+            <stop offset="48%" stop-color="#f4ba52"/>
+            <stop offset="100%" stop-color="#9e4c1d"/>
+          </linearGradient>
+          <radialGradient id="beastOrb" cx="38%" cy="30%" r="75%">
+            <stop offset="0%" stop-color="#fffdf0"/>
+            <stop offset="36%" stop-color="#ffd06b"/>
+            <stop offset="74%" stop-color="#e56233"/>
+            <stop offset="100%" stop-color="#7a1519"/>
+          </radialGradient>
+          <radialGradient id="beastOrbHalo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffd27a" stop-opacity=".55"/>
+            <stop offset="60%" stop-color="#ffb347" stop-opacity=".14"/>
+            <stop offset="100%" stop-color="#ffb347" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g class="beast-wings">
+          <g class="beast-wing wing-left">${wingMarkup}</g>
+          <g transform="translate(360 0) scale(-1 1)">
+            <g class="beast-wing wing-right">${wingMarkup}</g>
+          </g>
+        </g>
+        <g class="beast-mane">${goldMane}${jadeMane}</g>
+        <g class="beast-body">
+          <path d="M118 158 C91 178 80 214 87 252 C94 280 132 294 180 296 C228 294 266 280 273 252 C280 214 269 178 242 158 Z" fill="url(#beastBody)" stroke="#59280f" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M180 184 C205 196 226 224 235 261 C219 279 200 287 180 289 C160 287 141 279 125 261 C134 224 155 196 180 184 Z" fill="url(#beastChest)" opacity=".95"/>
+          <path d="M148 182 C156 200 163 217 164 233 M212 182 C204 200 197 217 196 233" fill="none" stroke="#bd6b25" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+          <g class="beast-paw paw-left">${pawMarkup}</g>
+          <g transform="translate(360 0) scale(-1 1)"><g class="beast-paw paw-right">${pawMarkup}</g></g>
+          <g class="beast-orb-group">
+            <circle cx="180" cy="246" r="44" fill="url(#beastOrbHalo)"/>
+            <circle class="beast-orb-ring" cx="180" cy="246" r="33" fill="none" stroke="rgba(255,220,145,.72)" stroke-width="1.8" stroke-dasharray="3 6"/>
+            <circle class="beast-orb-core" cx="180" cy="246" r="25" fill="url(#beastOrb)" stroke="#ffe4a4" stroke-width="2.4"/>
+            <path d="M180 230 L191 246 L180 262 L169 246 Z" fill="#a61f24" stroke="#ffe1a0" stroke-width="1.5"/>
+            <circle cx="173" cy="238" r="5" fill="#fff4cb" opacity=".8"/>
+          </g>
+        </g>
+        <g class="beast-head">
+          <g transform="translate(66 -6) scale(1.9)">
+            <path d="M33 51L18 19l27 15z" fill="url(#beastHorn)" stroke="#dcae5c" stroke-width="2"/>
+            <path d="M87 51l15-32-27 15z" fill="url(#beastHorn)" stroke="#dcae5c" stroke-width="2"/>
+            <path d="M26 44L22 29M38 47L31 35M95 46L98 30M83 47L90 36" fill="none" stroke="#f2fff8" stroke-width="1.2" stroke-linecap="round" opacity=".5"/>
+            <path d="M32 62 C21 66 13 75 8 89 C18 87 27 84 34 76 Z" fill="url(#beastFace)" stroke="#5b2a12" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M88 62 C99 66 107 75 112 89 C102 87 93 84 86 76 Z" fill="url(#beastFace)" stroke="#5b2a12" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M29 50Q60 34 91 50l-7 29Q75 98 60 104 45 98 36 79z" fill="url(#beastFace)" stroke="#5b2a12" stroke-width="3"/>
+            <path d="M40 53 Q60 42 80 53" fill="none" stroke="#fff9df" stroke-width="1.4" stroke-linecap="round" opacity=".5"/>
+            <path class="beast-gem-glow" d="M60 34l14 20-14 20-14-20z" fill="#ffd65e" opacity=".2"/>
+            <path class="beast-gem" d="M60 43l7 11-7 11-7-11z" fill="#b43327" stroke="#ffe5a8" stroke-width="1.3"/>
+            <ellipse class="beast-eye-glow" cx="47" cy="66" rx="10" ry="6" fill="#ffe187" opacity=".32"/>
+            <ellipse class="beast-eye-glow" cx="73" cy="66" rx="10" ry="6" fill="#ffe187" opacity=".32"/>
+            <path d="M40 66q7-6 14 0-7 5-14 0z" fill="#20110a"/>
+            <path d="M80 66q-7-6-14 0 7 5 14 0z" fill="#20110a"/>
+            <circle cx="47" cy="66" r="2" fill="#ffe9aa"/>
+            <circle cx="73" cy="66" r="2" fill="#ffe9aa"/>
+            <path d="M54 78q6 4 12 0-3 9-6 10-3-1-6-10z" fill="#742319"/>
+            <path d="M48 91q12 8 24 0" fill="none" stroke="#5b2a12" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M29 78q-11 7-12 18M91 78q11 7 12 18" fill="none" stroke="#d9ae60" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+            <path d="M22 37q9 5 14 2M98 37q-9 5-14 2" fill="none" stroke="#78d4b7" stroke-width="1.7" stroke-linecap="round" opacity=".65"/>
+          </g>
+        </g>
+        <g class="beast-whiskers" fill="none" stroke="url(#beastManeJade)" stroke-width="3" stroke-linecap="round" opacity=".72">
+          <path d="M108 149 C81 153 60 168 46 196 C39 210 40 219 50 227"/>
+          <path d="M252 149 C279 153 300 168 314 196 C321 210 320 219 310 227"/>
+        </g>
+      </svg>`;
+  }
+
+  function victoryHeroMotesHtml() {
+    const motes = [
+      [8, 32, 4, 0.2, 3.1, -10, -18, '#ffe6a0'],
+      [17, 74, 3, 1.1, 2.8, 8, -16, '#a8f0d8'],
+      [27, 20, 2.5, 0.6, 3.4, 4, -22, '#fff4ce'],
+      [38, 84, 3.5, 1.5, 3.6, -6, -18, '#ffce6c'],
+      [49, 12, 2.5, 0.9, 3.2, 6, -20, '#fff7dc'],
+      [61, 17, 3, 1.8, 3.8, -8, -16, '#ffe2a0'],
+      [70, 78, 4, 0.4, 3.3, 9, -22, '#9ce5d1'],
+      [81, 28, 2.5, 1.3, 2.9, -5, -18, '#fff2c4'],
+      [90, 68, 3.5, 0.8, 3.5, 7, -20, '#ffd27a'],
+      [95, 39, 2.5, 1.9, 3.1, -4, -14, '#fff7dd']
+    ];
+    return motes.map(([left, top, size, delay, duration, dx, dy, color]) => (
+      `<span class="hero-mote" style="--x:${left}%;--y:${top}%;--size:${size}px;--delay:${delay}s;--dur:${duration}s;--dx:${dx}px;--dy:${dy}px;--color:${color}"></span>`
+    )).join('');
+  }
+
+  function victoryFlowCopy(modal) {
+    const isClassic = modal.mode === 'classic';
+    const hasNext = Boolean(STAGE_MAPS[modal.mode] && STAGE_MAPS[modal.mode].get(Number(modal.stageIndex) + 1));
+    const isPerfect = !isClassic && Boolean(modal.perfect);
+    let title = '神兽升级';
+    let sub = isPerfect ? '完美通关' : `${modal.stageN} 技能全红`;
+    if (!hasNext) {
+      title = isClassic ? '经典全通' : (isPerfect ? '完美全通' : '挑战全通');
+      sub = isClassic ? `${CLASSIC_STAGE_COUNT} 关全通` : `${CHALLENGE_STAGE_COUNT} 关全通`;
+    }
+    return {
+      kicker: `${isClassic ? '经典模式' : '挑战模式'} · 第 ${modal.stageIndex} 关`,
+      title,
+      sub,
+    };
+  }
+
+  function logoHtml() {
+    const letters = ['B', 'L', 'A', 'S', 'T'];
+    return `
+      <div class="home-logo-wrap">
+        <div class="logo-tiles" aria-hidden="true">${letters.map((letter) => `<span>${letter}</span>`).join('')}</div>
+        <h1 class="logo-plaque" aria-label="改书 Blast"><span class="logo-main" aria-hidden="true">改书</span></h1>
+        <p class="logo-sub">点击兽决 · 全红成书</p>
+      </div>`;
+  }
+
+  function defaultProgress() {
+    return {
+      version: 5,
+      userType: 'new',
+      classic: { unlocked: 1, clears: {} },
+      challenge: { unlocked: 1, clears: {} },
+      settings: {},
+      meta: {},
+    };
+  }
+
+  function clampInt(value, min, max) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return min;
+    return Math.min(max, Math.max(min, Math.floor(number)));
+  }
+
+  function normalizeClearEntries(mode, rawClears) {
+    const result = {};
+    const stages = STAGE_MAPS[mode];
+    if (!rawClears || typeof rawClears !== 'object') return result;
+    for (const [key, entry] of Object.entries(rawClears)) {
+      const index = Number(key);
+      if (!Number.isInteger(index) || !stages.has(index)) continue;
+      if (!entry || !Number.isFinite(entry.bestBooks)) continue;
+      if (mode === 'classic') {
+        result[index] = { bestBooks: entry.bestBooks };
+      } else {
+        const perfect = entry.perfect === true;
+        const perfectBestBooks = Number.isFinite(entry.perfectBestBooks)
+          ? entry.perfectBestBooks
+          : (perfect ? entry.bestBooks : null);
+        result[index] = { bestBooks: entry.bestBooks, perfect, perfectBestBooks };
+      }
+    }
+    return result;
+  }
+
+  function normalizeProgress(raw) {
+    const next = defaultProgress();
+    if (!raw || typeof raw !== 'object') return next;
+
+    // 老存档没有 userType：按老用户处理；新用户由 defaultProgress 生成。
+    next.userType = raw.userType === 'new' || raw.userType === 'existing' ? raw.userType : 'existing';
+
+    if (Number(raw.version) >= 3) {
+      const classic = raw.classic && typeof raw.classic === 'object' ? raw.classic : {};
+      next.classic.clears = normalizeClearEntries('classic', classic.clears);
+      next.classic.unlocked = clampInt(classic.unlocked, 1, CLASSIC_STAGE_COUNT);
+      const highestClassic = Object.keys(next.classic.clears).reduce((max, key) => Math.max(max, Number(key)), 0);
+      if (highestClassic) next.classic.unlocked = Math.min(CLASSIC_STAGE_COUNT, Math.max(next.classic.unlocked, highestClassic + 1));
+
+      const challenge = raw.challenge && typeof raw.challenge === 'object' ? raw.challenge : {};
+      next.challenge.clears = normalizeClearEntries('challenge', challenge.clears);
+      next.challenge.unlocked = clampInt(challenge.unlocked, 1, CHALLENGE_STAGE_COUNT);
+      const highestChallenge = Object.keys(next.challenge.clears).reduce((max, key) => Math.max(max, Number(key)), 0);
+      if (highestChallenge) next.challenge.unlocked = Math.min(CHALLENGE_STAGE_COUNT, Math.max(next.challenge.unlocked, highestChallenge + 1));
+    } else {
+      // v2 → v3 迁移：老经典最佳映射到经典第 1 关（当前为 4 技能开局）；老挑战的 N 关映射到对应大关第 1 小关。
+      const oldClassic = raw.classic && typeof raw.classic === 'object' ? raw.classic : {};
+      if (Number.isFinite(oldClassic.bestBooks)) {
+        next.classic.clears[1] = { bestBooks: oldClassic.bestBooks };
+        next.classic.unlocked = Math.min(CLASSIC_STAGE_COUNT, 2);
+      }
+      const oldChallenge = raw.challenge && typeof raw.challenge === 'object' ? raw.challenge : {};
+      if (oldChallenge.clears && typeof oldChallenge.clears === 'object') {
+        let highest = 0;
+        for (let n = 7; n <= 16; n += 1) {
+          const entry = oldChallenge.clears[n];
+          if (!entry || !Number.isFinite(entry.bestBooks)) continue;
+          const chapter = CHAPTER_MAP.get(n - 6);
+          if (!chapter || !chapter.stages.length) continue;
+          const firstStage = chapter.stages[0];
+          const perfect = entry.perfect === true;
+          next.challenge.clears[firstStage.index] = {
+            bestBooks: entry.bestBooks,
+            perfect,
+            perfectBestBooks: Number.isFinite(entry.perfectBestBooks)
+              ? entry.perfectBestBooks
+              : (perfect ? entry.bestBooks : null),
+          };
+          highest = Math.max(highest, firstStage.index);
+        }
+        if (highest) next.challenge.unlocked = Math.min(CHALLENGE_STAGE_COUNT, Math.max(1, highest + 1));
+      }
+    }
+
+    if (raw.settings && typeof raw.settings === 'object') next.settings = raw.settings;
+    if (raw.meta && typeof raw.meta === 'object') next.meta = raw.meta;
+    return next;
+  }
+
+  function writeProgress(progress) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch (err) {
+      // 浏览器禁用存储时，本局仍可玩，只是不记进度。
+    }
+  }
+
+  function loadProgress() {
+    try {
+      const rawText = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
+      if (!rawText) {
+        const fresh = defaultProgress();
+        // 新用户类型要立刻落盘，之后刷新也保持同一用户类型。
+        writeProgress(fresh);
+        return fresh;
+      }
+      const raw = JSON.parse(rawText);
+      const normalized = normalizeProgress(raw);
+      if (!raw || raw.userType !== normalized.userType || Number(raw.version) !== normalized.version || Object.prototype.hasOwnProperty.call(raw, 'tutorial')) {
+        writeProgress(normalized);
+      }
+      return normalized;
+    } catch (err) {
+      const fresh = defaultProgress();
+      writeProgress(fresh);
+      return fresh;
+    }
+  }
+
+  function saveProgress() {
+    writeProgress(state.progress);
+  }
+
+  function getModeStages(mode) {
+    if (mode === 'classic') return CLASSIC_STAGES;
+    return CHALLENGE_STAGES;
+  }
+
+  function getStage(mode, index) {
+    const map = STAGE_MAPS[mode];
+    return map ? map.get(Number(index)) || null : null;
+  }
+
+  function getChapter(chapterIndex) {
+    return CHAPTER_MAP.get(Number(chapterIndex)) || null;
+  }
+
+  function getUnlocked(mode) {
+    const bucket = state.progress[mode];
+    return bucket ? clampInt(bucket.unlocked, 1, getModeStages(mode).length) : 1;
+  }
+
+  function getStageClear(mode, index) {
+    const bucket = state.progress[mode];
+    return bucket && bucket.clears ? bucket.clears[index] || null : null;
+  }
+
+  function getClearedCount(mode) {
+    let count = 0;
+    for (const stage of getModeStages(mode)) {
+      if (getStageClear(mode, stage.index)) count += 1;
+    }
+    return count;
+  }
+
+  function getClassicResumeStage() {
+    for (const stage of CLASSIC_STAGES) {
+      if (!getStageClear('classic', stage.index)) return stage;
+    }
+    return CLASSIC_STAGES[0] || null;
+  }
+
+  function classicHomeLabel() {
+    const cleared = getClearedCount('classic');
+    const total = CLASSIC_STAGE_COUNT;
+    const next = getClassicResumeStage();
+    if (!next) return '经典关卡待配置';
+    if (cleared >= total) return `已通关 ${cleared}/${total} · 点击重玩`;
+    return `进度 ${cleared}/${total} · 第 ${next.index} 关 · ${next.n} 技能`;
+  }
+
+  function getPerfectCount(mode) {
+    if (mode !== 'challenge') return 0;
+    let count = 0;
+    for (const stage of CHALLENGE_STAGES) {
+      const entry = getStageClear('challenge', stage.index);
+      if (entry && entry.perfect) count += 1;
+    }
+    return count;
+  }
+
+  function getBestBooksForCurrent() {
+    if (!state.mode || !state.stage) return null;
+    const entry = getStageClear(state.mode, state.stage.index);
+    return entry ? entry.bestBooks : null;
+  }
+
+  function getSpecialPreservedNames(pet) {
+    const target = pet || state.pet;
+    return state.specialNames.filter((name) => target.some((entry) => entry.name === name));
+  }
+
+  function getSpecialLostNames(pet) {
+    const target = pet || state.pet;
+    return state.specialNames.filter((name) => !target.some((entry) => entry.name === name));
+  }
+
+  function isSpecialPreserved() {
+    if (state.mode !== 'challenge' || !state.specialNames.length) return false;
+    return getSpecialLostNames().length === 0;
+  }
+
+  function currentN() {
+    return state.stage ? state.stage.n : 0;
+  }
+
+  function tierLabel(tier) {
+    return (RULES.tierLabels && RULES.tierLabels[tier]) || tier;
+  }
+
+  function qualityOf(tier) {
+    return tier === 'high' || tier === 'sp' ? 'red' : 'blue';
+  }
+
+  function formatBest(value) {
+    return Number.isFinite(value) ? String(value) : '—';
+  }
+
+  function formatSpecialNames(names) {
+    return (Array.isArray(names) ? names : []).map((name) => `「${esc(name)}」`).join('');
+  }
+
+  function wait(ms) {
+    return new Promise((resolve) => window.setTimeout(resolve, ms));
+  }
+
+  function prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function copyRect(rect) {
+    if (!rect) return null;
+    return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  }
+
+  /* ------------------------------ state ------------------------------ */
+
+  const state = {
+    screen: 'home',
+    mode: null,
+    chapter: null,
+    stageIndex: null,
+    stage: null,
+    pet: [],
+    cards: [],
+    usedBooks: 0,
+    busy: false,
+    combo: 0,
+    history: [],
+    specialNames: [],
+    modal: null,
+    pendingAnimation: null,
+    progress: loadProgress(),
+  };
+
+  let toastTimer = 0;
+
+  function clearToast() {
+    if (!toastRoot) return;
+    window.clearTimeout(toastTimer);
+    toastRoot.innerHTML = '';
+  }
+
+  function showToast(message) {
+    if (!toastRoot) return;
+    window.clearTimeout(toastTimer);
+    toastRoot.innerHTML = `<div class="toast">${esc(message)}</div>`;
+    toastTimer = window.setTimeout(() => {
+      toastRoot.innerHTML = '';
+    }, 2000);
+  }
+
+  /* ------------------------------ modal ------------------------------ */
+
+  const CLASSIC_OPENING_NOTE = CLASSIC_STAGES
+    .filter((stage) => stage.coreHigh > 0 || stage.forceBlue)
+    .map((stage) => {
+      const red = Math.max(0, Number(stage.coreHigh) || 0);
+      const blue = Math.max(0, stage.n - red);
+      const start = red > 0 ? `${red} 红 ${blue} 蓝起手` : '全蓝起手';
+      return `第 ${stage.index} 关 ${stage.n} 技能（${start}${stage.forceBlue ? '，必定顶蓝' : ''}）`;
+    })
+    .join('、');
+
+  const RULES_CONTENT = `
+    <div class="rules-content">
+      <h3>一轮怎么玩</h3>
+      <p>每轮固定刷出 <strong>三张红书（高级兽决）</strong>：三张互不重复，也不会出现灵宠已有的技能。点击其中一张即立即打入灵宠，另外两张作废，然后进入下一轮。</p>
+      <p>兽决无限、没有失败条件；本局用书越少，成绩越好。</p>
+
+      <h3>技能格与模式</h3>
+      <p>灵宠技能格固定 <strong>4 列 × 4 行，共 16 格</strong>，最多 16 个技能，所有技能都会显示。高级兽决与特殊技能是红格，低级 / 弱点兽决是蓝格；蓝格只来自开局初始技能，红书不会把红格变蓝。</p>
+      <ul>
+        <li><strong>经典模式</strong>：${CLASSIC_STAGE_COUNT} 关（技能数 ${CLASSIC_FIRST_N}-${CLASSIC_LAST_N}）；${CLASSIC_OPENING_NOTE ? `${CLASSIC_OPENING_NOTE}，其余关卡全蓝起手` : '每关全蓝起手'}；目标全红；无特殊技能。</li>
+        <li><strong>挑战模式</strong>：${CHALLENGE_CHAPTER_COUNT} 大关 · ${CHALLENGE_STAGE_COUNT} 小关；大关技能数从 ${CHALLENGE_FIRST_N} 到 ${CHALLENGE_LAST_N}，每大关内的特殊技能数量线性递增到 ${MAX_SPECIALS} 个。</li>
+        <li><strong>挑战开局</strong>：默认 4 个高级红格 + 本关特殊技能（计红）+ 其余蓝格；改到 N 格全红即通关。若 4 红 + 特殊技能会占满全部格子，会自动减少红底，至少保留 1 个蓝格。</li>
+        <li><strong>完美通关</strong>：挑战全红时，本关开局的<strong>全部特殊技能</strong>仍在灵宠身上，才算完美通关。任意特殊技能被红书顶掉后仍可继续并全红通关，但本局不计完美通关。</li>
+      </ul>
+
+      <h3>打书规则（社区参考模型）</h3>
+      <ul>
+        <li><strong>技能顺序</strong>：所有兽决按顺序表排列，每次打书后重新排序。</li>
+        <li><strong>随机顶书</strong>：每次随机顶掉一个现有技能，再把新兽决按顺序插入。</li>
+        <li><strong>覆盖</strong>：被顶掉的是插入位紧邻的前 / 后技能，其他技能位置不变。</li>
+        <li><strong>插入·前推 / 后推</strong>：被顶技能与插入位隔着其他技能，中间技能整体前移或后移。</li>
+        <li><strong>跳位</strong>：部分技能互为冲突。例如高级神佑复生与力劈华山、须弥真言与再生、高级感知与鬼魂术、高级夜战与连击。冲突对象可能跳到端位并挤掉端位技能。</li>
+        <li><strong>循环</strong>：新书顶掉最近 ${CYCLE_WINDOW} 次内刚打上的技能，且红格没有增加，会记录“循环”。它不改变概率，只是“白给”的结果。</li>
+      </ul>
+
+      <h3>本版说明</h3>
+      <ul>
+        <li>每轮手牌只有三张高级兽决；特殊技能不会进入手牌，只作为挑战开局的保留目标。</li>
+        <li>关卡数据在 <strong>config/stages.js</strong> 中配置：可改大关数、小关数、每关技能数、特殊技能数量与红底数量。当前共 ${CHALLENGE_CHAPTER_COUNT} 大关、${CHALLENGE_STAGE_COUNT} 小关。</li>
+        <li>4×4 共 16 格，最多 16 个技能，所有技能都直接显示，不再有隐藏页。</li>
+        <li>本版不做认证 / 天赋技能保护，也不做内丹、其他、进阶等页签。</li>
+        <li>规则依据玩家社区讨论整理，<strong>不是网易官方内部公式</strong>；顺序表、冲突表与概率都是本作可调配置。</li>
+        <li>技能图标与技能说明来自 cbg 目录；本作是非官方同人小游戏。</li>
+      </ul>
+      <div class="rule-note">提示：要退出本局，点左上角返回。</div>
+    </div>`;
+
+  function renderModal() {
+    if (!modalRoot) return;
+    document.body.classList.toggle('modal-open', Boolean(state.modal));
+
+    if (!state.modal) {
+      modalRoot.innerHTML = '';
+      return;
+    }
+
+    const modal = state.modal;
+    let panel = '';
+
+    if (modal.type === 'rules') {
+      panel = `
+        <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <button type="button" class="icon-btn modal-close" data-action="close-modal" aria-label="关闭玩法说明">${ICONS.close}</button>
+          <h2 class="modal-title" id="modal-title">玩法说明</h2>
+          ${RULES_CONTENT}
+          <div class="modal-actions">
+            <button type="button" class="btn primary" data-action="close-modal" data-autofocus>知道了</button>
+          </div>
+        </section>`;
+    } else if (modal.type === 'settings') {
+      const inGame = state.screen === 'game';
+      panel = `
+        <section class="modal-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <button type="button" class="icon-btn modal-close" data-action="close-modal" aria-label="关闭设置">${ICONS.close}</button>
+          <h2 class="modal-title" id="modal-title">设置</h2>
+          <p class="modal-lead">${inGame ? `当前：${esc(modeLabel())}。可以继续打书，也可以重新开始本局。` : '进度、最佳用书与完美记录保存在本机浏览器中。'}</p>
+          <div class="settings-list">
+            <button type="button" class="btn primary block" data-action="close-modal" data-autofocus>${inGame ? '继续打书' : '关闭'}</button>
+            <button type="button" class="btn ghost block" data-action="open-rules">玩法说明</button>
+            ${inGame ? `
+            <button type="button" class="btn gold block" data-action="settings-restart">重新开始本局</button>
+            <button type="button" class="btn ghost block" data-action="settings-leave">${state.mode === 'challenge' ? '返回挑战选关' : '返回主页'}</button>
+            ` : ''}
+            <button type="button" class="btn danger block" data-action="settings-clear-data">清除本地数据</button>
+          </div>
+        </section>`;
+    } else if (modal.type === 'confirm') {
+      panel = `
+        <section class="modal-panel confirm-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <button type="button" class="icon-btn modal-close" data-action="close-modal" aria-label="取消">${ICONS.close}</button>
+          <h2 class="modal-title" id="modal-title">${esc(modal.title)}</h2>
+          <p class="confirm-message">${esc(modal.message)}</p>
+          <div class="modal-actions">
+            <button type="button" class="btn ghost" data-action="close-modal" data-autofocus>取消</button>
+            <button type="button" class="btn ${modal.danger ? 'danger' : 'primary'}" data-action="confirm-primary">${esc(modal.confirmLabel || '确定')}</button>
+          </div>
+        </section>`;
+    } else if (modal.type === 'victory') {
+      const isClassic = modal.mode === 'classic';
+      const stage = STAGE_MAPS[modal.mode].get(Number(modal.stageIndex));
+      const nextStage = STAGE_MAPS[modal.mode].get(Number(modal.stageIndex) + 1) || null;
+      const isFinal = !nextStage;
+      const isPerfect = !isClassic && Boolean(modal.perfect);
+      let seal = '全红';
+      let title = '全红达成';
+      let subtitle = '所有技能格全部改红，灵宠成型！';
+      if (isClassic) {
+        if (isFinal) {
+          seal = '全通';
+          title = '经典全通';
+          subtitle = `${CLASSIC_STAGE_COUNT} 关全部通关，经典毕业！`;
+        } else if (stage.n === 4) {
+          seal = '四红';
+          title = '四红达成';
+          subtitle = '4 个技能格全部改红，灵宠成型！';
+        } else {
+          seal = '全红';
+          title = `${stage.n}技能 · 全红达成`;
+          subtitle = `${stage.n} 个技能格全部改红，灵宠成型！`;
+        }
+      } else {
+        if (isPerfect) {
+          seal = '完美';
+          title = isFinal ? `${CHALLENGE_STAGE_COUNT}关 · 完美通关` : '完美改书成功';
+          subtitle = isFinal
+            ? `${CHALLENGE_STAGE_COUNT} 关全部通关，本局特殊技能全部保留，完美通关！`
+            : `${stage.n} 技能格全红，特殊技能全部保留，完美通关！`;
+        } else {
+          seal = '全红';
+          title = isFinal ? `${CHALLENGE_STAGE_COUNT}关 · 大圆满` : '全红改书成功';
+          subtitle = isFinal ? `${CHALLENGE_STAGE_COUNT} 关全部通关，全红毕业！` : `${stage.n} 技能格全部变红，灵宠成型！`;
+        }
+      }
+      const showNext = Boolean(nextStage);
+      const againLabel = isClassic ? '再干一局' : '再来一次';
+      const returnLabel = isClassic ? '返回主页' : '返回选关';
+      const preservedNames = Array.isArray(modal.preservedSpecialNames) ? modal.preservedSpecialNames : [];
+      const lostNames = Array.isArray(modal.lostSpecialNames) ? modal.lostSpecialNames : [];
+      let perfectNote = '';
+      if (isPerfect) {
+        const preservedLabel = formatSpecialNames(preservedNames);
+        const text = modal.specialNames.length > 1
+          ? `完美通关 · ${modal.specialNames.length} 个特殊技能全部保留`
+          : `完美通关 · 特殊技能${preservedLabel}保留成功`;
+        perfectNote = `<p class="victory-note perfect">${text}</p>`;
+      }
+      let lostNote = '';
+      if (!isClassic && !isPerfect) {
+        const lostLabel = formatSpecialNames(lostNames);
+        const text = lostLabel
+          ? `特殊技能${lostLabel}已被顶掉：本局仍可全红通关，但不计完美通关。`
+          : '特殊技能未全部保留：本局仍可全红通关，但不计完美通关。';
+        lostNote = `<p class="victory-note warn">${text}</p>`;
+      }
+      const badges = [];
+      if (modal.firstPerfect) badges.push('<span class="new-record perfect-record">首次完美通关</span>');
+      if (modal.newRecord) badges.push('<span class="new-record">新纪录</span>');
+      const ribbonSub = isFinal
+        ? (isClassic ? '经典全通' : (isPerfect ? '完美全通' : '挑战全通'))
+        : (isPerfect ? '完美通关' : `${stage.n} 技能全红`);
+
+      panel = `
+        <section class="modal-panel victory-panel victory-scene" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <div class="victory-hero" aria-hidden="true">
+            <div class="hero-aurora"></div>
+            <div class="hero-rays"></div>
+            <div class="hero-halo"></div>
+            <div class="hero-motes">${victoryHeroMotesHtml()}</div>
+            <div class="beast-wrap">
+              <div class="beast-float">${divineBeastSvg()}</div>
+            </div>
+            <div class="beast-ribbon">
+              <span class="ribbon-kicker">本局神兽</span>
+              <strong class="ribbon-title">神兽升级</strong>
+              <span class="ribbon-sub">${esc(ribbonSub)}</span>
+            </div>
+            <div class="victory-seal">${seal}</div>
+            <span class="hero-up-burst"></span>
+            <div class="hero-flare"></div>
+          </div>
+          <div class="victory-content">
+            <h2 class="modal-title victory-title" id="modal-title">${title}</h2>
+            <p class="victory-subtitle">${subtitle}</p>
+            ${perfectNote}
+            ${lostNote}
+            <div class="win-stats">
+              <div class="win-stat"><span>本局用书</span><strong>${modal.usedBooks}<small>本</small></strong></div>
+              <div class="win-stat"><span>最佳用书</span><strong>${modal.bestBooks}<small>本</small></strong></div>
+            </div>
+            ${badges.length ? `<div class="win-badges">${badges.join('')}</div>` : ''}
+            <div class="modal-actions">
+              ${showNext ? `<button type="button" class="btn primary" data-action="victory-next" data-autofocus>下一关</button>` : ''}
+              <button type="button" class="btn ${showNext ? 'ghost' : 'primary'}" data-action="victory-again" ${showNext ? '' : 'data-autofocus'}>${againLabel}</button>
+              <button type="button" class="btn ghost" data-action="victory-return">${returnLabel}</button>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    modalRoot.innerHTML = `<div class="modal-overlay">${panel}</div>`;
+    window.requestAnimationFrame(() => {
+      if (!modalRoot) return;
+      const auto = modalRoot.querySelector('[data-autofocus]');
+      if (auto) auto.focus({ preventScroll: true });
+    });
+  }
+
+  function openModal(modal) {
+    clearToast();
+    state.modal = modal;
+    renderModal();
+  }
+
+  function closeModal() {
+    if (!state.modal) return;
+    state.modal = null;
+    renderModal();
+  }
+
+  function openRulesModal() {
+    openModal({ type: 'rules', dismissible: true });
+  }
+
+  function openSettingsModal() {
+    if (state.busy) return;
+    if (state.screen !== 'game' && state.screen !== 'home') return;
+    openModal({ type: 'settings', dismissible: true });
+  }
+
+  function openConfirm({ title, message, confirmLabel, onConfirm, danger }) {
+    openModal({ type: 'confirm', dismissible: true, title, message, confirmLabel, onConfirm, danger: Boolean(danger) });
+  }
+
+  function requestLeaveConfirm() {
+    if (state.screen !== 'game' || state.busy) return;
+    openConfirm({
+      title: '离开本局？',
+      message: '本局灵宠、技能顺序和用书进度不会保留。',
+      confirmLabel: '离开',
+      onConfirm: 'leave',
+    });
+  }
+
+  function requestRestartConfirm() {
+    if (state.screen !== 'game' || state.busy) return;
+    openConfirm({
+      title: '重新开始本局？',
+      message: '当前灵宠、技能顺序、待用红书与用书数会重置。',
+      confirmLabel: '重新开始',
+      onConfirm: 'restart',
+    });
+  }
+
+  function requestClearLocalDataConfirm() {
+    openConfirm({
+      title: '清除本地数据？',
+      message: '将删除本机保存的经典 / 挑战进度、最佳用书、完美记录与设置，并以新用户身份直接进入经典第 1 关，清除后无法恢复。',
+      confirmLabel: '清除',
+      onConfirm: 'clear-data',
+      danger: true,
+    });
+  }
+
+  function clearLocalData() {
+    try {
+      if (window.localStorage) window.localStorage.removeItem(STORAGE_KEY);
+    } catch (err) {
+      console.error(err);
+    }
+    state.progress = defaultProgress();
+    writeProgress(state.progress);
+    if (!autoEnterClassicIfNeeded()) {
+      goHome();
+      showToast('本地数据已清除');
+    } else {
+      showToast('本地数据已清除，进入经典第 1 关');
+    }
+  }
+
+  function handleConfirmAction() {
+    if (!state.modal || state.modal.type !== 'confirm') return;
+    const intent = state.modal.onConfirm;
+    closeModal();
+    if (intent === 'restart') {
+      startStage(state.mode, state.stageIndex);
+    } else if (intent === 'leave') {
+      exitCurrentGame();
+    } else if (intent === 'clear-data') {
+      clearLocalData();
+    }
+  }
+
+  /* ------------------------------ game actions ------------------------------ */
+
+  function resetRunState() {
+    state.pet = [];
+    state.cards = [];
+    state.usedBooks = 0;
+    state.busy = false;
+    state.combo = 0;
+    state.history = [];
+    state.specialNames = [];
+    state.pendingAnimation = null;
+    clearTransientFx();
+  }
+
+  function startStage(mode, stageIndex) {
+    const stage = getStage(mode, stageIndex);
+    if (!stage) {
+      showToast('关卡不存在，请返回主页');
+      return;
+    }
+    clearToast();
+    resetRunState();
+    state.modal = null;
+    state.screen = 'game';
+    state.mode = mode;
+    state.stageIndex = stage.index;
+    state.stage = stage;
+    state.chapter = mode === 'challenge' ? stage.chapter : null;
+    try {
+      if (mode === 'classic') {
+        state.pet = stage.coreHigh > 0
+          ? engine.createChallengePet(stage.n, { specialCount: 0, coreHigh: stage.coreHigh })
+          : engine.createClassicPet(stage.n);
+      } else {
+        state.pet = engine.createChallengePet(stage.n, { specialCount: stage.specials, coreHigh: stage.coreHigh });
+      }
+      state.specialNames = mode === 'challenge'
+        ? state.pet.filter((entry) => entry.tier === 'sp').map((entry) => entry.name)
+        : [];
+      if (mode === 'challenge' && state.specialNames.length !== stage.specials) {
+        throw new Error(`expected ${stage.specials} special skills, got ${state.specialNames.length}`);
+      }
+      state.cards = engine.drawRound(state.pet);
+    } catch (err) {
+      console.error(err);
+      showToast('初始化灵宠失败，请刷新重试');
+      state.screen = 'home';
+      state.mode = null;
+      state.chapter = null;
+      state.stageIndex = null;
+      state.stage = null;
+    }
+    renderApp();
+    const freshScreen = root.querySelector('.screen');
+    if (freshScreen) freshScreen.scrollTop = 0;
+    renderModal();
+    document.body.classList.remove('modal-open');
+  }
+
+  function autoEnterClassicIfNeeded() {
+    if (state.progress.userType !== 'new') return false;
+    if (getClearedCount('classic') > 0) return false;
+    const firstStage = CLASSIC_STAGES[0];
+    if (!firstStage) return false;
+    startStage('classic', firstStage.index);
+    return true;
+  }
+
+  function goHome() {
+    clearToast();
+    resetRunState();
+    state.mode = null;
+    state.chapter = null;
+    state.stageIndex = null;
+    state.stage = null;
+    state.modal = null;
+    state.screen = 'home';
+    renderApp();
+    renderModal();
+    document.body.classList.remove('modal-open');
+  }
+
+  function goChapters() {
+    clearToast();
+    resetRunState();
+    state.mode = 'challenge';
+    state.chapter = null;
+    state.stageIndex = null;
+    state.stage = null;
+    state.modal = null;
+    state.screen = 'chapters';
+    renderApp();
+    renderModal();
+    document.body.classList.remove('modal-open');
+  }
+
+  function startNextClassicStage() {
+    const stage = getClassicResumeStage();
+    if (!stage) {
+      showToast('经典关卡尚未配置');
+      return;
+    }
+    startStage('classic', stage.index);
+  }
+
+  function goStageList(mode, chapterIndex) {
+    if (mode !== 'challenge') {
+      startNextClassicStage();
+      return;
+    }
+    clearToast();
+    resetRunState();
+    state.mode = 'challenge';
+    const chapter = getChapter(chapterIndex) || CHALLENGE_CHAPTERS[0];
+    state.chapter = chapter ? chapter.index : 1;
+    state.stageIndex = null;
+    state.stage = null;
+    state.modal = null;
+    state.screen = 'stages';
+    renderApp();
+    renderModal();
+    document.body.classList.remove('modal-open');
+  }
+
+  function exitCurrentGame() {
+    if (state.mode === 'classic') {
+      goHome();
+    } else if (state.mode === 'challenge') {
+      goStageList('challenge', state.chapter || 1);
+    } else {
+      goHome();
+    }
+  }
+
+  function enableCards() {
+    document.querySelectorAll('.book-card').forEach((btn) => {
+      btn.disabled = false;
+    });
+  }
+
+  function finishResolution(anim) {
+    if (!anim || state.pendingAnimation !== anim) return;
+    state.pendingAnimation = null;
+    if (anim.win) {
+      // 胜利后先锁住操作并播完整屏流光，流光的 Promise 结束后才弹出升级/胜利界面。
+      state.busy = true;
+      const result = recordVictory();
+      const revealVictory = () => {
+        if (state.screen !== 'game' || state.mode !== result.mode || state.stageIndex !== result.stageIndex) return;
+        state.busy = false;
+        openModal(result);
+      };
+      playVictoryFlow(result).then(revealVictory, (err) => {
+        console.error(err);
+        revealVictory();
+      });
+      return;
+    }
+    state.busy = false;
+    enableCards();
+    if (anim.specialLostNow) {
+      const lostLabel = formatSpecialNames(anim.lostSpecialNames || []);
+      showToast(`特殊技能${lostLabel || ''}已掉：仍可继续全红通关，但本局无法完美通关`);
+    }
+  }
+
+  function recordVictory() {
+    const used = state.usedBooks;
+    const mode = state.mode;
+    const stage = state.stage;
+
+    const old = getStageClear(mode, stage.index);
+    const beforeBest = old ? old.bestBooks : null;
+    let afterBest = beforeBest;
+    let newRecord = false;
+    let perfect = false;
+    let firstPerfect = false;
+    let specialNames = [];
+    let preservedSpecialNames = [];
+    let lostSpecialNames = [];
+
+    if (mode === 'classic') {
+      const nextBest = (beforeBest === null || used < beforeBest) ? used : beforeBest;
+      afterBest = nextBest;
+      newRecord = nextBest !== beforeBest;
+      state.progress.classic.clears[stage.index] = { bestBooks: nextBest };
+      state.progress.classic.unlocked = Math.min(
+        CLASSIC_STAGE_COUNT,
+        Math.max(getUnlocked('classic'), stage.index + 1)
+      );
+    } else {
+      specialNames = state.specialNames.slice();
+      preservedSpecialNames = getSpecialPreservedNames();
+      lostSpecialNames = getSpecialLostNames();
+      perfect = RULES.perfectRequiresSpecial !== false
+        ? (specialNames.length > 0 && lostSpecialNames.length === 0)
+        : (lostSpecialNames.length === 0);
+      const oldPerfect = Boolean(old && old.perfect);
+      const oldPerfectBest = old && Number.isFinite(old.perfectBestBooks) ? old.perfectBestBooks : null;
+      const nextBest = (beforeBest === null || used < beforeBest) ? used : beforeBest;
+      newRecord = nextBest !== beforeBest;
+      const nextPerfectBest = perfect
+        ? (oldPerfectBest === null ? used : Math.min(oldPerfectBest, used))
+        : oldPerfectBest;
+      state.progress.challenge.clears[stage.index] = {
+        bestBooks: nextBest,
+        perfect: oldPerfect || perfect,
+        perfectBestBooks: nextPerfectBest,
+      };
+      afterBest = nextBest;
+      firstPerfect = perfect && !oldPerfect;
+      state.progress.challenge.unlocked = Math.min(
+        CHALLENGE_STAGE_COUNT,
+        Math.max(getUnlocked('challenge'), stage.index + 1)
+      );
+    }
+
+    saveProgress();
+    return {
+      type: 'victory',
+      dismissible: false,
+      mode,
+      stageIndex: stage.index,
+      stageN: stage.n,
+      chapter: stage.chapter || null,
+      usedBooks: used,
+      bestBooks: afterBest,
+      newRecord,
+      perfect,
+      firstPerfect,
+      specialNames,
+      preservedSpecialNames,
+      lostSpecialNames,
+    };
+  }
+
+  function applyCard(index) {
+    if (state.screen !== 'game' || state.busy || state.modal) return;
+    const card = state.cards[index];
+    if (!card) return;
+
+    clearTransientFx();
+
+    const cardEl = document.querySelector(`.book-card[data-index="${index}"]`);
+    const cardRect = copyRect(cardEl ? cardEl.getBoundingClientRect() : null);
+    const oldVisible = snapshotGrid();
+    const oldUsed = state.usedBooks;
+
+    let outcome;
+    try {
+      let activeEngine = engine;
+      if (state.stage && state.stage.forceBlue && forcedBlueEngine) {
+        const sorted = engine.sortPet(state.pet);
+        const blueIndex = sorted.findIndex((entry) => engine.isBlueTier(entry.tier));
+        if (blueIndex >= 0) {
+          forcedBlueRngValue = (blueIndex + 0.5) / sorted.length;
+          activeEngine = forcedBlueEngine;
+        }
+      }
+      outcome = activeEngine.applyBook(state.pet, card.name, oldUsed);
+    } catch (err) {
+      console.error(err);
+      showToast('打书失败，请重试');
+      return;
+    }
+
+    const n = currentN();
+    const win = engine.redCount(outcome.pet) === n;
+    const lost = outcome.result.lost;
+    const blueKnocked = outcome.result.redAfter > outcome.result.redBefore
+      && Boolean(lost && qualityOf(lost.tier) === 'blue');
+    const nextCombo = blueKnocked ? state.combo + 1 : 0;
+    const lostSpecialNames = state.mode === 'challenge'
+      ? state.specialNames.filter((name) => state.pet.some((entry) => entry.name === name)
+        && !outcome.pet.some((entry) => entry.name === name))
+      : [];
+    const specialLostNow = lostSpecialNames.length > 0;
+    let nextCards = [];
+    if (!win) {
+      try {
+        nextCards = engine.drawRound(outcome.pet);
+      } catch (err) {
+        console.error(err);
+        showToast('兽决刷新失败，请重试');
+        return;
+      }
+    }
+
+    state.pet = outcome.pet;
+    state.usedBooks = oldUsed + 1;
+    state.combo = nextCombo;
+    state.history.push({ ...outcome.result, n });
+    if (state.history.length > 60) state.history.shift();
+    state.cards = win ? [] : nextCards;
+    state.busy = true;
+
+    const anim = {
+      oldVisible,
+      cardRect,
+      card: { name: card.name, tier: card.tier, icon: card.icon, group: card.group },
+      win,
+      blueKnocked,
+      combo: nextCombo,
+      specialLostNow,
+      lostSpecialNames,
+      result: outcome.result,
+    };
+    state.pendingAnimation = anim;
+
+    renderApp();
+    runResolutionAnimation(anim).catch((err) => {
+      console.error(err);
+      finishResolution(anim);
+    });
+  }
+
+  /* ------------------------------ rendering ------------------------------ */
+
+  function renderApp() {
+    if (!root) return;
+    const oldScreen = root.querySelector('.screen');
+    const keepGameScroll = Boolean(oldScreen && oldScreen.classList.contains('game-screen') && state.screen === 'game');
+    const oldScrollTop = oldScreen ? oldScreen.scrollTop : 0;
+    if (state.screen === 'home') {
+      root.innerHTML = renderHome();
+    } else if (state.screen === 'chapters') {
+      root.innerHTML = renderChapters();
+    } else if (state.screen === 'stages') {
+      root.innerHTML = renderStageList();
+    } else if (state.screen === 'game') {
+      root.innerHTML = renderGame();
+    }
+    if (keepGameScroll) {
+      const newScreen = root.querySelector('.screen');
+      if (newScreen) newScreen.scrollTop = oldScrollTop;
+    }
+  }
+
+  function modeLabel() {
+    if (!state.stage) return '';
+    if (state.mode === 'classic') return `经典模式 · 第 ${state.stage.index} 关 · ${state.stage.n} 技能`;
+    return `挑战模式 · 第 ${state.stage.index} 关 · ${state.stage.n} 技能`;
+  }
+
+  function renderHome() {
+    const challengeCleared = getClearedCount('challenge');
+    const classicProgress = classicHomeLabel();
+    return `
+      <div class="screen home-screen">
+        <button type="button" class="icon-btn home-settings" data-action="open-settings" aria-label="设置">${ICONS.gear}</button>
+        ${logoHtml()}
+        <div class="home-cta">
+          <div class="challenge-pill" role="status">
+            <span class="pill-seal" aria-hidden="true">兽</span>
+            <span>挑战进度 ${challengeCleared}/${CHALLENGE_STAGE_COUNT} 已通关</span>
+          </div>
+          <button type="button" class="mode-btn wood" data-action="home-classic">
+            <span class="mode-title">经典模式</span>
+            <span class="mode-sub">${esc(classicProgress)}</span>
+          </button>
+          <button type="button" class="mode-btn jade" data-action="home-challenge">
+            <span class="mode-title">挑战模式</span>
+            <span class="mode-sub">${CHALLENGE_FIRST_N}-${CHALLENGE_LAST_N}技能 · ${CHALLENGE_STAGE_COUNT}关</span>
+          </button>
+        </div>
+      </div>`;
+  }
+
+  function renderChapters() {
+    const unlocked = getUnlocked('challenge');
+    const clearedTotal = getClearedCount('challenge');
+    const perfectTotal = getPerfectCount('challenge');
+
+    const rows = CHALLENGE_CHAPTERS.map((chapter) => {
+      const total = chapter.stages.length;
+      const cleared = chapter.stages.filter((stage) => getStageClear('challenge', stage.index)).length;
+      const perfect = chapter.stages.filter((stage) => {
+        const clear = getStageClear('challenge', stage.index);
+        return Boolean(clear && clear.perfect);
+      }).length;
+      const locked = chapter.firstIndex > unlocked;
+      const allClear = cleared === total;
+      const allPerfect = allClear && perfect === total;
+      const current = !locked && !allClear && unlocked >= chapter.firstIndex;
+      let stateText = '可挑战';
+      let stateIcon = ICONS.spark;
+      if (locked) {
+        stateText = '未解锁';
+        stateIcon = ICONS.lock;
+      } else if (allPerfect) {
+        stateText = '完美通关';
+        stateIcon = ICONS.crown;
+      } else if (allClear) {
+        stateText = '已通关';
+        stateIcon = ICONS.check;
+      } else if (cleared > 0 || unlocked > chapter.firstIndex) {
+        stateText = '进行中';
+      }
+      const cls = `${locked ? 'locked' : (allPerfect ? 'cleared perfect' : (allClear ? 'cleared' : 'open'))}${current ? ' current' : ''}`;
+      const aria = `第 ${chapter.index} 大关，${chapter.n} 技能，${total} 小关，${stateText}，已通关 ${cleared}/${total}${perfect ? `，完美 ${perfect}/${total}` : ''}`;
+      return `
+        <button type="button" class="chapter-row ${cls}" data-action="open-chapter" data-chapter="${chapter.index}" aria-label="${esc(aria)}">
+          <span class="chapter-badge" aria-hidden="true">${String(chapter.index).padStart(2, '0')}</span>
+          <span class="chapter-info">
+            <span class="chapter-title">第 ${chapter.index} 大关 <b>· ${chapter.n} 技能</b></span>
+            <span class="chapter-meta">${total} 小关 · 特殊 ${chapter.specialMin}→${chapter.specialMax}</span>
+          </span>
+          <span class="chapter-side">
+            <span class="chapter-state">${stateIcon}<span>${stateText}</span></span>
+            <span class="chapter-progress">通关 ${cleared}/${total}${perfect ? ` · 完美 ${perfect}` : ''}</span>
+          </span>
+          <span class="chapter-arrow" aria-hidden="true">${ICONS.chevron}</span>
+        </button>`;
+    }).join('');
+
+    return `
+      <div class="screen stage-screen chapter-screen">
+        <header class="topbar">
+          <button type="button" class="icon-btn" data-action="chapters-back" aria-label="返回主页">${ICONS.back}</button>
+          <div class="topbar-title">
+            <h1>挑战模式</h1>
+            <p>${CHALLENGE_STAGE_COUNT} 关 · ${CHALLENGE_FIRST_N}-${CHALLENGE_LAST_N} 技能 · 完美改书</p>
+          </div>
+          <div class="topbar-side" aria-hidden="true"></div>
+        </header>
+        <div class="stage-summary">
+          <div>
+            <h2>选择大关</h2>
+            <p>技能越多，特殊越多；保全部特殊才完美</p>
+          </div>
+          <span class="stage-progress">已通关 ${clearedTotal}/${CHALLENGE_STAGE_COUNT}${perfectTotal ? ` · 完美 ${perfectTotal}` : ''}</span>
+        </div>
+        <div class="chapter-list">${rows}</div>
+        <div class="stage-note">
+          <strong>说明：</strong>每个大关含多个小关；同一大关内技能数相同，特殊技能数量按小关线性递增到 ${MAX_SPECIALS} 个。全红即通关，全部特殊技能保留才算完美通关；掉了仍可继续全红通关。关卡数据可在 config/stages.js 中调整。
+        </div>
+      </div>`;
+  }
+
+  function levelCardHtml(mode, stage) {
+    const clear = getStageClear(mode, stage.index);
+    const perfect = Boolean(mode === 'challenge' && clear && clear.perfect);
+    const locked = stage.index > getUnlocked(mode);
+    const cls = locked ? 'locked' : (clear ? (perfect ? 'cleared perfect' : 'cleared') : 'open');
+    const bestText = clear ? `最佳 ${clear.bestBooks} 本` : '';
+    const stateText = locked ? '未解锁' : (perfect ? '完美通关' : (clear ? '已通关' : '可挑战'));
+    const stateIcon = locked ? ICONS.lock : (perfect ? ICONS.crown : (clear ? ICONS.check : ICONS.spark));
+    const isChallenge = mode === 'challenge';
+    const number = isChallenge ? stage.index : stage.n;
+    const unit = isChallenge ? `特殊×${stage.specials}` : '技能';
+    const aria = locked
+      ? `${isChallenge ? `第 ${stage.index} 关` : `经典 ${stage.n} 技能`}，未解锁，需先通关前一关`
+      : `${isChallenge ? `第 ${stage.index} 关，${stage.n} 技能，${stage.specials} 个特殊技能，` : `经典 ${stage.n} 技能，`}${stateText}${clear ? `，最佳用书 ${clear.bestBooks} 本` : ''}`;
+    return `
+      <button type="button" class="stage-card ${isChallenge ? 'level-card ' : ''}${cls}" data-action="start-stage" data-index="${stage.index}" aria-label="${esc(aria)}">
+        <span class="stage-state">${stateIcon}<span>${stateText}</span></span>
+        <span class="stage-num">${number}</span>
+        <span class="stage-unit">${unit}</span>
+        <span class="stage-best ${clear ? '' : 'empty'}">${clear ? esc(bestText) : '&nbsp;'}</span>
+      </button>`;
+  }
+
+  function renderStageList() {
+    const chapter = getChapter(state.chapter) || CHALLENGE_CHAPTERS[0];
+    if (chapter && state.chapter !== chapter.index) state.chapter = chapter.index;
+    const total = chapter.stages.length;
+    const cleared = chapter.stages.filter((stage) => getStageClear('challenge', stage.index)).length;
+    const perfect = chapter.stages.filter((stage) => {
+      const clear = getStageClear('challenge', stage.index);
+      return Boolean(clear && clear.perfect);
+    }).length;
+    const cards = chapter.stages.map((stage) => levelCardHtml('challenge', stage)).join('');
+    return `
+      <div class="screen stage-screen challenge-stage-screen">
+        <header class="topbar">
+          <button type="button" class="icon-btn" data-action="stages-back" aria-label="返回大关选择">${ICONS.back}</button>
+          <div class="topbar-title">
+            <h1>第 ${chapter.index} 大关</h1>
+            <p>${chapter.n} 技能 · ${total} 小关 · 特殊 ${chapter.specialMin}→${chapter.specialMax}</p>
+          </div>
+          <div class="topbar-side" aria-hidden="true"></div>
+        </header>
+        <div class="stage-summary">
+          <div>
+            <h2>选择小关</h2>
+            <p>第 ${chapter.firstIndex}-${chapter.lastIndex} 关 · 全红通关，保特殊冲完美</p>
+          </div>
+          <span class="stage-progress">本章通关 ${cleared}/${total}${perfect ? ` · 完美 ${perfect}` : ''}</span>
+        </div>
+        <div class="stage-grid level-grid">${cards}</div>
+        <div class="stage-note">
+          <strong>说明：</strong>本大关每关 ${chapter.n} 技能；全红即通关，全部特殊技能保留才算完美通关。特殊技能可被红书顶掉，掉了仍可继续全红通关。
+        </div>
+      </div>`;
+  }
+
+  function petCellHtml(skill, index) {
+    const quality = qualityOf(skill.tier);
+    const sp = skill.tier === 'sp';
+    const red = quality === 'red';
+    const name = esc(skill.name);
+    return `
+      <div class="skill-cell filled quality-${quality}${sp ? ' sp' : ''}" role="img" data-name="${name}" data-index="${index}" data-quality="${quality}" data-sp="${sp ? '1' : '0'}" aria-label="${name}，${esc(tierLabel(skill.tier))}，${red ? '红格' : '蓝格'}">
+        <img src="${skill.icon}" alt="" draggable="false">
+        <span class="skill-badge">${red ? '红' : '蓝'}</span>
+        ${sp ? '<span class="skill-star" aria-hidden="true">★</span>' : ''}
+      </div>`;
+  }
+
+  function cardHtml(card, index, disabled) {
+    const group = card.group === 'high' ? 'high' : (card.group === 'sp' ? 'sp' : 'blue');
+    return `
+      <button type="button" class="book-card group-${group}" data-action="play-card" data-index="${index}" ${disabled ? 'disabled' : ''} aria-label="使用${esc(card.name)}，${esc(tierLabel(card.tier))}">
+        <span class="book-tier">${esc(tierLabel(card.tier))}</span>
+        <span class="book-icon"><img src="${card.icon}" alt="" draggable="false"></span>
+        <span class="book-name">${esc(card.name)}</span>
+      </button>`;
+  }
+
+  function battleLogHtml() {
+    const maxShown = 40;
+    const entries = state.history.slice(-maxShown).reverse();
+    if (!entries.length) {
+      const goalTip = state.mode === 'challenge'
+        ? '红格全部点亮即达成；本关全部特殊技能保留才算完美通关。'
+        : '红格全部点亮即达成。';
+      return `
+        <section class="battle-log" aria-label="本局战报">
+          <div class="battle-log-head"><span>本局战报</span><span>暂无记录</span></div>
+          <div class="battle-log-empty">
+            <strong>第一局 · 打书流程</strong>
+            <div class="log-empty-step"><b>1</b><span>每轮三张红书（高级兽决），选一张点击立即打入。</span></div>
+            <div class="log-empty-step"><b>2</b><span>${esc(goalTip)}</span></div>
+          </div>
+        </section>`;
+    }
+
+    const items = entries.map((res) => {
+      const primaryLabel = PRIMARY_LABELS[res.primary] || res.primary;
+      const specialLost = Boolean(res.lost && res.lost.tier === 'sp');
+      const page = (hidden) => hidden ? '<span class="page-tag">第2页</span>' : '';
+      const applied = `<b>${esc(res.applied.name)}</b>${page(res.addedHidden)}`;
+      const lost = `<b>${esc(res.lost.name)}</b>${page(res.lostHidden)}`;
+      let detail;
+      if (res.jumped) {
+        detail = `${applied} 打入，${esc(res.conflictPartner)} 跳${res.jumpSide === 'front' ? '前' : '后'}排，${lost} 被挤出`;
+      } else {
+        detail = `${applied} 顶掉 ${lost}`;
+      }
+      const deltaClass = res.redAfter > res.redBefore ? 'red-up' : (res.redAfter < res.redBefore ? 'red-down' : '');
+      return `
+        <div class="log-item">
+          <div class="log-item-head">
+            <span class="log-round">第${res.round}轮</span>
+            <span class="result-tag primary-${esc(res.primary)}">${esc(primaryLabel)}</span>
+            ${res.cycle ? '<span class="log-cycle">循环</span>' : ''}
+            ${specialLost ? '<span class="log-cycle special-lost">特殊已掉</span>' : ''}
+            <span class="log-delta ${deltaClass}">${res.redBefore}/${res.n} → ${res.redAfter}/${res.n}</span>
+          </div>
+          <div class="log-text">${detail}</div>
+        </div>`;
+    }).join('');
+
+    return `
+      <section class="battle-log" aria-label="本局战报">
+        <div class="battle-log-head"><span>本局战报</span><span>最近 ${entries.length} 步</span></div>
+        <div class="battle-log-list">${items}</div>
+      </section>`;
+  }
+
+  function specialGoalHtml() {
+    if (state.mode !== 'challenge' || !state.specialNames.length) return '';
+    const preserved = getSpecialPreservedNames();
+    const lost = getSpecialLostNames();
+    const allPreserved = lost.length === 0;
+    const total = state.specialNames.length;
+    const icons = state.specialNames.map((name) => {
+      const skill = SKILLS.get(name);
+      if (!skill) return '';
+      const isLost = lost.includes(name);
+      return `<img class="special-goal-icon${isLost ? ' lost' : ''}" src="${skill.icon}" alt="" draggable="false">`;
+    }).join('');
+    const names = state.specialNames.map((name) => `「${name}」`).join('');
+    const label = allPreserved
+      ? (total === 1 ? `完美 · ${state.specialNames[0]}` : `完美 · 保${total}特殊`)
+      : `特殊已掉 ${preserved.length}/${total}`;
+    const title = allPreserved
+      ? `完美通关目标：保留全部特殊技能${names}`
+      : `特殊技能已掉（剩余 ${preserved.length}/${total}）：仍可继续全红通关，但本局不计完美通关。目标：保留${names}`;
+    return `<span class="special-goal${allPreserved ? '' : ' lost'}" title="${esc(title)}">${icons}<span class="special-goal-text">${esc(label)}</span></span>`;
+  }
+
+  function renderGame() {
+    const pet = engine.sortPet(state.pet);
+    const n = pet.length;
+    const red = engine.redCount(pet);
+    const percent = n > 0 ? Math.min(100, (red / n) * 100) : 0;
+    const isClassic = state.mode === 'classic';
+    const stage = state.stage;
+    const initialRed = isClassic ? Math.max(0, Number(stage.coreHigh) || 0) : 0;
+    const initialBlue = Math.max(0, n - initialRed);
+    const title = isClassic ? `经典 · 第 ${stage.index} 关` : `挑战 · 第 ${stage.index} 关`;
+    const subtitle = isClassic
+      ? `${n} 技能 · ${initialRed > 0 ? `${initialRed} 红 ${initialBlue} 蓝起手` : '全蓝起手'}`
+      : `第 ${stage.chapter} 大关 · ${n} 技能 · 特殊×${stage.specials}`;
+    const progressLabel = isClassic && n === 4 ? '四红进度' : '全红进度';
+    const statLeadValue = esc(formatBest(getBestBooksForCurrent()));
+    const visible = pet.slice(0, Math.min(n, VISIBLE_SLOTS));
+    const pageHint = '4×4 技能格';
+    const headChip = isClassic
+      ? `<span class="page-hint">${pageHint}</span>`
+      : (specialGoalHtml() || `<span class="page-hint">${pageHint}</span>`);
+    const cells = [];
+
+    for (let i = 0; i < VISIBLE_SLOTS; i += 1) {
+      if (i < visible.length) {
+        cells.push(petCellHtml(visible[i], i));
+      } else {
+        cells.push('<div class="skill-cell empty" aria-hidden="true"></div>');
+      }
+    }
+
+    const cards = state.cards.length
+      ? state.cards.map((card, i) => cardHtml(card, i, state.busy)).join('')
+      : '';
+
+    const hasCurrentRound = state.cards.length > 0;
+    const roundNo = state.usedBooks + 1;
+    const roundPill = hasCurrentRound ? `第 ${roundNo} 轮` : '本局完成';
+    const roundHint = hasCurrentRound
+      ? '点击一张红书立即打入'
+      : (isClassic ? (n === 4 ? '四红达成' : '全红达成') : '全红改书成功');
+
+    return `
+      <div class="screen game-screen">
+        <header class="topbar game-top">
+          <button type="button" class="icon-btn" data-action="game-back" aria-label="返回">${ICONS.back}</button>
+          <div class="topbar-title">
+            <h1>${esc(title)}</h1>
+            <p>${esc(subtitle)}</p>
+          </div>
+          <button type="button" class="icon-btn" data-action="open-settings" aria-label="设置">${ICONS.gear}</button>
+        </header>
+
+        <section class="stat-row" aria-label="用书记录">
+          <div class="stat-chip best">
+            <span class="stat-icon">${ICONS.crown}</span>
+            <div>
+              <span class="stat-label">最佳用书</span>
+              <strong class="stat-value">${statLeadValue}</strong>
+            </div>
+          </div>
+          <div class="stat-chip current">
+            <span class="stat-icon">${ICONS.scroll}</span>
+            <div>
+              <span class="stat-label">本局用书</span>
+              <strong class="stat-value">${state.usedBooks}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="progress-section">
+          <div class="progress-head">
+            <span>${progressLabel}</span>
+            <strong>${red}/${n}</strong>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="${progressLabel}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${red}">
+            <div class="progress-fill" style="width:${percent.toFixed(2)}%"></div>
+          </div>
+        </section>
+
+        <section class="pet-panel" aria-label="灵宠打书台">
+          <div class="pet-side">
+            ${petPortraitSvg()}
+            <span class="pet-name">灵宠</span>
+            <span class="pet-count">${n} 技能</span>
+          </div>
+          <div class="pet-main">
+            <div class="pet-main-head">
+              <span class="panel-tag">打书台</span>
+              ${headChip}
+            </div>
+            <div class="skill-grid" role="group" aria-label="灵宠技能格">
+              ${cells.join('')}
+            </div>
+          </div>
+        </section>
+
+        ${battleLogHtml()}
+
+        <div class="round-line">
+          <span class="round-pill">${roundPill}</span>
+          <span class="round-hint">${roundHint}</span>
+        </div>
+
+        ${hasCurrentRound ? `<section class="book-tray" aria-label="待用红书">${cards}</section>` : ''}
+      </div>`;
+  }
+
+  /* ------------------------------ result animation ------------------------------ */
+
+  function victoryCinematicHtml(modal) {
+    const copy = victoryFlowCopy(modal);
+    const palette = ['#ffe6a0', '#fff4ce', '#a8f0d8', '#ffce6c', '#ff9c7b'];
+    const motes = Array.from({ length: 34 }, (_, i) => {
+      const left = (i * 37 + 11) % 100;
+      const top = (i * 53 + 19) % 100;
+      const size = 2 + (i % 5) * 0.8;
+      const dx = ((i % 7) - 3) * 14;
+      const dy = -30 - (i % 6) * 12;
+      const dur = 1.05 + (i % 5) * 0.16;
+      const delay = (i % 10) * 0.08;
+      return `<span class="vc-mote" style="left:${left}%;top:${top}%;--size:${size.toFixed(1)}px;--dx:${dx}px;--dy:${dy}px;--dur:${dur.toFixed(2)}s;--delay:${delay.toFixed(2)}s;--color:${palette[i % palette.length]}"></span>`;
+    }).join('');
+    return `
+      <div class="vc-backdrop"></div>
+      <div class="vc-rays"></div>
+      <div class="vc-sweep sweep-one"></div>
+      <div class="vc-sweep sweep-two"></div>
+      <div class="vc-pillar"></div>
+      <div class="vc-bloom"></div>
+      <div class="vc-beams">
+        <span class="vc-beam beam-a"></span>
+        <span class="vc-beam beam-b"></span>
+        <span class="vc-beam beam-c"></span>
+        <span class="vc-beam beam-d"></span>
+      </div>
+      <div class="vc-rings">
+        <span class="vc-ring ring-a"></span>
+        <span class="vc-ring ring-b"></span>
+        <span class="vc-ring ring-c"></span>
+      </div>
+      <div class="vc-motes">${motes}</div>
+      <div class="vc-emblem">
+        <span class="vc-emblem-ring"></span>
+        <div class="vc-emblem-inner">
+          <span class="vc-kicker">${esc(copy.kicker)}</span>
+          <strong class="vc-emblem-title">${esc(copy.title)}</strong>
+          <span class="vc-emblem-sub">${esc(copy.sub)}</span>
+        </div>
+      </div>
+      <div class="vc-flash"></div>`;
+  }
+
+  function playVictoryFlow(modal) {
+    if (prefersReducedMotion()) return wait(70);
+    return new Promise((resolve) => {
+      let node = null;
+      let settled = false;
+      const timers = [];
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        timers.forEach((timer) => window.clearTimeout(timer));
+        if (node && node.isConnected) node.remove();
+        resolve();
+      };
+      try {
+        node = document.createElement('div');
+        node.className = 'victory-cinematic';
+        node.setAttribute('aria-hidden', 'true');
+        node.innerHTML = victoryCinematicHtml(modal);
+        document.body.appendChild(node);
+        timers.push(window.setTimeout(() => {
+          if (node && node.isConnected) node.classList.add('leaving');
+        }, 1240));
+        timers.push(window.setTimeout(finish, 1600));
+      } catch (err) {
+        console.error(err);
+        finish();
+      }
+    });
+  }
+
+  const transientFx = new Set();
+  const transientTimers = new Set();
+
+  function trackFx(node, ttl) {
+    if (!node) return;
+    transientFx.add(node);
+    window.setTimeout(() => {
+      transientFx.delete(node);
+      if (node.isConnected) node.remove();
+    }, ttl);
+  }
+
+  function scheduleTransient(delay, fn) {
+    if (!(delay > 0)) {
+      fn();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      transientTimers.delete(timer);
+      fn();
+    }, delay);
+    transientTimers.add(timer);
+  }
+
+  function clearTransientFx() {
+    transientTimers.forEach((timer) => window.clearTimeout(timer));
+    transientTimers.clear();
+    transientFx.forEach((node) => {
+      if (node.isConnected) node.remove();
+    });
+    transientFx.clear();
+    if (fxLayer) {
+      fxLayer
+        .querySelectorAll('.combo-float, .success-tag, .success-flash, .success-ring, .success-spark, .impact-flash, .shatter-shard')
+        .forEach((node) => node.remove());
+    }
+    document
+      .querySelectorAll('.pet-panel.success-pulse, .progress-section.success-pulse, .pet-main.success-shake, .skill-grid.cover-shake')
+      .forEach((node) => node.classList.remove('success-pulse', 'success-shake', 'cover-shake'));
+  }
+
+  function spawnFxSpark(x, y, dx, dy, size, color, duration) {
+    if (!fxLayer) return;
+    const spark = document.createElement('span');
+    spark.className = 'success-spark';
+    spark.style.left = `${x}px`;
+    spark.style.top = `${y}px`;
+    spark.style.width = `${size}px`;
+    spark.style.height = `${size}px`;
+    spark.style.background = color;
+    spark.style.boxShadow = `0 0 ${Math.round(size * 2.4)}px ${color}`;
+    fxLayer.appendChild(spark);
+    if (typeof spark.animate === 'function') {
+      spark.animate(
+        [
+          { transform: 'translate(-50%, -50%) translate(0px, 0px) scale(1)', opacity: 1 },
+          { transform: `translate(-50%, -50%) translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.22)`, opacity: 0 },
+        ],
+        { duration, easing: 'cubic-bezier(0.16, 0.74, 0.3, 1)', fill: 'both' }
+      );
+    }
+    trackFx(spark, duration + 90);
+  }
+
+  function spawnFxSparks(x, y, count, palette, spread) {
+    const colors = palette && palette.length ? palette : ['#ffe58a', '#ffbe4d'];
+    const phase = Math.random() * Math.PI * 2;
+    const scale = Number.isFinite(spread) ? spread : 1;
+    for (let i = 0; i < count; i += 1) {
+      const angle = phase + (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const distance = (28 + Math.random() * 40) * scale;
+      spawnFxSpark(
+        x,
+        y,
+        Math.cos(angle) * distance,
+        Math.sin(angle) * distance - 8,
+        3 + Math.random() * 3.5,
+        colors[i % colors.length],
+        460 + Math.random() * 300
+      );
+    }
+  }
+
+  function spawnFxRing(x, y, size, delay, color) {
+    if (!fxLayer) return;
+    const ring = document.createElement('span');
+    ring.className = 'success-ring';
+    ring.style.left = `${x}px`;
+    ring.style.top = `${y}px`;
+    ring.style.width = `${size}px`;
+    ring.style.height = `${size}px`;
+    ring.style.setProperty('--ring-color', color);
+    ring.style.animationDelay = `${delay}ms`;
+    fxLayer.appendChild(ring);
+    trackFx(ring, 820 + delay);
+  }
+
+  function spawnFxFlash(x, y) {
+    if (!fxLayer) return;
+    const flash = document.createElement('div');
+    flash.className = 'success-flash';
+    flash.style.setProperty('--fx-x', `${x}px`);
+    flash.style.setProperty('--fx-y', `${y}px`);
+    fxLayer.appendChild(flash);
+    trackFx(flash, 560);
+  }
+
+  const SHATTER_PIECES = [
+    { clip: 'polygon(48% 52%, 0% 0%, 52% 0%)', x: -0.55, y: -0.85 },
+    { clip: 'polygon(48% 52%, 52% 0%, 100% 0%)', x: 0.15, y: -0.95 },
+    { clip: 'polygon(48% 52%, 100% 0%, 100% 48%)', x: 0.9, y: -0.35 },
+    { clip: 'polygon(48% 52%, 100% 48%, 100% 100%)', x: 0.85, y: 0.6 },
+    { clip: 'polygon(48% 52%, 100% 100%, 55% 100%)', x: 0.3, y: 0.95 },
+    { clip: 'polygon(48% 52%, 55% 100%, 0% 100%)', x: -0.35, y: 0.95 },
+    { clip: 'polygon(48% 52%, 0% 100%, 0% 45%)', x: -0.9, y: 0.55 },
+    { clip: 'polygon(48% 52%, 0% 45%, 0% 0%)', x: -0.85, y: -0.2 },
+  ];
+
+  function shatterTile(old, cover) {
+    if (!fxLayer || !old || !old.rect) return;
+    const rect = old.rect;
+    const quality = old.quality === 'red' ? 'quality-red' : 'quality-blue';
+    SHATTER_PIECES.forEach((part, index) => {
+      const piece = document.createElement('div');
+      piece.className = `skill-cell filled shatter-shard ${quality}${old.sp ? ' sp' : ''}`;
+      piece.innerHTML = old.html;
+      piece.style.left = `${rect.left}px`;
+      piece.style.top = `${rect.top}px`;
+      piece.style.width = `${rect.width}px`;
+      piece.style.height = `${rect.height}px`;
+      piece.style.setProperty('clip-path', part.clip);
+      piece.style.setProperty('-webkit-clip-path', part.clip);
+      piece.style.zIndex = `${77 - (index % 2)}`;
+      const distance = (cover ? 42 : 30) + Math.random() * (cover ? 38 : 28);
+      const dx = part.x * distance + (Math.random() - 0.5) * 8;
+      const dy = part.y * distance + (Math.random() - 0.5) * 8;
+      const rotate = (Math.random() * 2 - 1) * (cover ? 300 : 200);
+      const duration = (cover ? 400 : 340) + Math.random() * 100 + index * 8;
+      fxLayer.appendChild(piece);
+      trackFx(piece, duration + 90);
+      if (typeof piece.animate === 'function') {
+        piece.animate(
+          [
+            { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 },
+            {
+              transform: `translate(${(dx * 0.68).toFixed(1)}px, ${(dy * 0.68).toFixed(1)}px) rotate(${(rotate * 0.55).toFixed(1)}deg) scale(0.92)`,
+              opacity: 0.96,
+              offset: 0.55,
+            },
+            {
+              transform: `translate(${dx.toFixed(1)}px, ${(dy + 28).toFixed(1)}px) rotate(${rotate.toFixed(1)}deg) scale(0.62)`,
+              opacity: 0,
+            },
+          ],
+          { duration, easing: 'cubic-bezier(0.18, 0.62, 0.3, 1)', fill: 'both' }
+        );
+      }
+    });
+  }
+
+  function spawnImpactFlash(x, y, cover) {
+    if (!fxLayer) return;
+    const flash = document.createElement('div');
+    flash.className = `impact-flash${cover ? ' cover' : ''}`;
+    flash.style.setProperty('--fx-x', `${x}px`);
+    flash.style.setProperty('--fx-y', `${y}px`);
+    fxLayer.appendChild(flash);
+    trackFx(flash, cover ? 640 : 520);
+  }
+
+  function playImpactFx(old, options) {
+    if (!old || !old.rect) return;
+    const cover = Boolean(options && options.cover);
+    const rect = old.rect;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const cellSize = Math.max(42, rect.width);
+    const palette = old.quality === 'blue'
+      ? ['#b8dcff', '#e9f6ff', '#69a4d6', '#ffffff']
+      : (old.sp ? ['#ffe27a', '#ffb347', '#fff7d0'] : ['#ffd2a0', '#ff8c6a', '#ff5b52', '#fff1c8']);
+    const ringColor = old.quality === 'blue' ? '#a5d6ff' : (old.sp ? '#ffe28a' : '#ffd09a');
+    shatterTile(old, cover);
+    spawnImpactFlash(cx, cy, cover);
+    spawnFxRing(cx, cy, cellSize * (cover ? 1.55 : 1.25), 0, ringColor);
+    if (cover) spawnFxRing(cx, cy, cellSize * 2.1, 90, '#fff4d2');
+    spawnFxSparks(cx, cy, cover ? 20 : 12, palette, cover ? 1.28 : 1);
+    if (cover) {
+      const grid = document.querySelector('.skill-grid');
+      if (grid) {
+        grid.classList.add('cover-shake');
+        window.setTimeout(() => grid.classList.remove('cover-shake'), 560);
+      }
+    }
+  }
+
+  function pulseSuccess(combo) {
+    const panel = document.querySelector('.pet-panel');
+    if (panel) {
+      panel.classList.add('success-pulse');
+      window.setTimeout(() => panel.classList.remove('success-pulse'), 900);
+    }
+    const progress = document.querySelector('.progress-section');
+    if (progress) {
+      progress.classList.add('success-pulse');
+      window.setTimeout(() => progress.classList.remove('success-pulse'), 900);
+    }
+    if (combo >= 3) {
+      const main = document.querySelector('.pet-main');
+      if (main) {
+        main.classList.add('success-shake');
+        window.setTimeout(() => main.classList.remove('success-shake'), 640);
+      }
+    }
+  }
+
+  function spawnSuccessTag(x, y) {
+    if (!fxLayer) return;
+    const tag = document.createElement('div');
+    tag.className = 'success-tag';
+    tag.textContent = '改书成功 +1';
+    tag.style.left = `${x}px`;
+    tag.style.top = `${y}px`;
+    fxLayer.appendChild(tag);
+    trackFx(tag, 1050);
+  }
+
+  function spawnComboFloat(x, y, tier, combo) {
+    if (!fxLayer) return;
+    const float = document.createElement('div');
+    float.className = `combo-float combo-${tier.key}`;
+    const word = document.createElement('span');
+    word.className = 'combo-word';
+    word.textContent = tier.label;
+    const count = document.createElement('span');
+    count.className = 'combo-count';
+    count.textContent = `×${combo} COMBO`;
+    float.appendChild(word);
+    float.appendChild(count);
+    float.style.left = `${x}px`;
+    float.style.top = `${y}px`;
+    fxLayer.appendChild(float);
+    trackFx(float, 1200);
+  }
+
+  function comboNoticeText(combo) {
+    const tier = comboTierFor(combo);
+    return tier
+      ? `改书成功！${tier.label.replace('!', '')} ×${combo} 连击`
+      : '改书成功！敲掉蓝书 +1';
+  }
+
+  function playSuccessFx(anim, targetCell, comboDelayMs) {
+    if (!fxLayer || !anim || !anim.blueKnocked) return;
+    const tier = comboTierFor(anim.combo);
+    const fx = tier || { rings: 1, sparks: 10, palette: ['#ffe58a', '#ffbe4d', '#fff4c9'] };
+    const rect = targetCell && targetCell.rect;
+    const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+    const cellSize = rect ? Math.max(40, rect.width) : 54;
+
+    const palette = fx.palette && fx.palette.length ? fx.palette : ['#ffe58a', '#ffbe4d', '#fff4c9'];
+    const ringColor = palette[1] || palette[0];
+    for (let i = 0; i < (fx.rings || 1); i += 1) {
+      spawnFxRing(cx, cy, cellSize * (1.2 + i * 0.38), i * 110, ringColor);
+    }
+    const spread = 1 + Math.min(0.5, Math.max(0, anim.combo - 2) * 0.1);
+    spawnFxSparks(cx, cy, fx.sparks || 10, palette, spread);
+    spawnFxFlash(cx, cy);
+    pulseSuccess(anim.combo);
+
+    const panel = document.querySelector('.pet-panel');
+    if (!panel) return;
+    const panelRect = panel.getBoundingClientRect();
+    if (tier) {
+      const x = panelRect.left + panelRect.width / 2;
+      const y = panelRect.top + panelRect.height * 0.44;
+      scheduleTransient(comboDelayMs, () => spawnComboFloat(x, y, tier, anim.combo));
+    } else {
+      // 首次成功不飘连击词，改用小标签提示，并贴在技能格上沿，避免遮住新技能图标。
+      spawnSuccessTag(cx, cy - cellSize * 0.72);
+    }
+  }
+
+  function snapshotGrid() {
+    const nodes = Array.from(document.querySelectorAll('.skill-grid .skill-cell.filled'));
+    return nodes.map((el) => ({
+      name: el.dataset.name,
+      index: Number(el.dataset.index),
+      quality: el.dataset.quality,
+      sp: el.dataset.sp === '1',
+      html: el.innerHTML,
+      rect: copyRect(el.getBoundingClientRect()),
+    }));
+  }
+
+  function createSkillGhost(old) {
+    const ghost = document.createElement('div');
+    ghost.className = `skill-cell filled ghost quality-${old.quality}${old.sp ? ' sp' : ''}`;
+    ghost.innerHTML = old.html;
+    ghost.style.position = 'fixed';
+    ghost.style.left = `${old.rect.left}px`;
+    ghost.style.top = `${old.rect.top}px`;
+    ghost.style.width = `${old.rect.width}px`;
+    ghost.style.height = `${old.rect.height}px`;
+    ghost.style.margin = '0';
+    ghost.style.zIndex = '71';
+    fxLayer.appendChild(ghost);
+    return ghost;
+  }
+
+  function createBookGhost(card, cardRect, targetRect, options) {
+    if (!cardRect || !targetRect) return null;
+    const opts = options || {};
+    const ghost = document.createElement('div');
+    ghost.className = `book-ghost group-${card.group === 'high' ? 'high' : (card.group === 'sp' ? 'sp' : 'blue')}${opts.cover ? ' cover' : ''}`;
+    ghost.innerHTML = `<img src="${card.icon}" alt="">`;
+    const size = 60;
+    const startX = cardRect.left + cardRect.width / 2 - size / 2;
+    const startY = cardRect.top + cardRect.height / 2 - size / 2;
+    ghost.style.left = `${startX}px`;
+    ghost.style.top = `${startY}px`;
+    ghost.style.width = `${size}px`;
+    ghost.style.height = `${size}px`;
+    fxLayer.appendChild(ghost);
+
+    const targetX = targetRect.left + targetRect.width / 2;
+    const targetY = targetRect.top + targetRect.height / 2;
+    const dx = targetX - (cardRect.left + cardRect.width / 2);
+    const dy = targetY - (cardRect.top + cardRect.height / 2);
+    const endScale = Number.isFinite(opts.endScale) ? opts.endScale : 0.82;
+    const animation = ghost.animate(
+      [
+        { transform: 'translate(0px, 0px) scale(1.08) rotate(-3deg)', opacity: 0.98 },
+        {
+          transform: `translate(${(dx * 0.55).toFixed(1)}px, ${(dy * 0.5 - 18).toFixed(1)}px) scale(0.92) rotate(4deg)`,
+          opacity: 1,
+          offset: 0.55,
+        },
+        { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${endScale}) rotate(0deg)`, opacity: 1 },
+      ],
+      { duration: opts.duration || CARD_FLIGHT_MS, easing: 'cubic-bezier(0.22, 0.64, 0.25, 1)', fill: 'both' }
+    );
+    return { ghost, animation };
+  }
+
+  async function runResolutionAnimation(anim) {
+    if (prefersReducedMotion()) {
+      if (anim.blueKnocked && !anim.win) showToast(comboNoticeText(anim.combo));
+      await wait(180);
+      finishResolution(anim);
+      return;
+    }
+
+    const cleanups = [];
+    try {
+      const newCells = new Map(
+        Array.from(document.querySelectorAll('.skill-grid .skill-cell.filled')).map((el) => [
+          el.dataset.name,
+          { el, index: Number(el.dataset.index), rect: copyRect(el.getBoundingClientRect()) },
+        ])
+      );
+      const oldNames = new Set(anim.oldVisible.map((entry) => entry.name));
+      const finalNames = new Set(state.pet.map((entry) => entry.name));
+      const appliedName = anim.result.applied && anim.result.applied.name;
+      const appliedCell = appliedName ? newCells.get(appliedName) : null;
+      const lostName = anim.result.lost ? anim.result.lost.name : null;
+      const lostOld = lostName ? anim.oldVisible.find((entry) => entry.name === lostName) : null;
+      const isCover = anim.result.primary === 'cover';
+      const appliedIndex = appliedCell ? appliedCell.index : null;
+      // 插入方向由引擎分类决定：前推链条向左，后推链条向右；跳位按目标相对插入位判断。
+      let pushesLeft = true;
+      if (anim.result.primary === 'back') pushesLeft = false;
+      else if (anim.result.primary === 'front') pushesLeft = true;
+      else if (lostOld && Number.isInteger(appliedIndex)) pushesLeft = lostOld.index <= appliedIndex;
+
+      // 新技能先藏起来：手牌落点后由“挤入”动画接管。
+      if (appliedCell) {
+        appliedCell.el.classList.add('insert-pending');
+        cleanups.push(() => appliedCell.el.classList.remove('insert-pending'));
+      }
+      newCells.forEach((cell, name) => {
+        if (!oldNames.has(name) && cell !== appliedCell) cell.el.classList.add('pop-in');
+      });
+      const appliedTile = appliedCell ? {
+        quality: appliedCell.el.dataset.quality,
+        sp: appliedCell.el.dataset.sp === '1',
+        html: appliedCell.el.innerHTML,
+        rect: appliedCell.rect,
+      } : null;
+
+      // 目标技能先原样留在原位（含旧技能内容）；覆盖时高亮瞄准，插入时参与同刻碎裂。
+      let targetGhost = null;
+      if (lostOld && lostOld.rect) {
+        targetGhost = createSkillGhost(lostOld);
+        if (isCover) targetGhost.classList.add('target-ghost');
+        cleanups.push(() => targetGhost.remove());
+      }
+
+      // 先摆好旧位置的“待推动”残影，飞行和碎裂阶段它们保持不动。
+      const moveTasks = [];
+      const laterGhosts = [];
+      for (const old of anim.oldVisible) {
+        if (old.name === lostName || !old.rect) continue;
+        const targetCell = newCells.get(old.name);
+        if (targetCell) {
+          if (targetCell.index === old.index) continue;
+          targetCell.el.classList.add('ghost-target');
+          const ghost = createSkillGhost(old);
+          cleanups.push(() => ghost.remove());
+          const dx = targetCell.rect.left - old.rect.left;
+          const dy = targetCell.rect.top - old.rect.top;
+          let settled = false;
+          const settleMove = () => {
+            if (settled) return;
+            settled = true;
+            ghost.remove();
+            targetCell.el.classList.remove('ghost-target');
+          };
+          cleanups.push(settleMove);
+          moveTasks.push({ old, ghost, targetCell, dx, dy, settleMove });
+        } else {
+          const ghost = createSkillGhost(old);
+          cleanups.push(() => ghost.remove());
+          laterGhosts.push({ ghost, stillExists: finalNames.has(old.name) });
+        }
+      }
+
+      const revealApplied = (effect) => {
+        if (!appliedCell) return;
+        appliedCell.el.classList.remove('insert-pending');
+        if (effect === 'cover') appliedCell.el.classList.add('cover-slam');
+        else if (effect === 'pop') appliedCell.el.classList.add('pop-in');
+      };
+
+      const createInsertingGhost = () => {
+        if (!appliedTile) return null;
+        const ghost = createSkillGhost(appliedTile);
+        ghost.classList.add('inserting');
+        ghost.style.zIndex = '74';
+        ghost.style.transformOrigin = pushesLeft ? 'right center' : 'left center';
+        const animation = ghost.animate(
+          [
+            { transform: `scale(${INSERT_START_SCALE})`, opacity: 0.68, filter: 'brightness(1.45)' },
+            { transform: 'scale(1)', opacity: 1, filter: 'brightness(1)' },
+          ],
+          { duration: PUSH_MOVE_MS, easing: 'cubic-bezier(0.2, 0.2, 0.6, 1)', fill: 'both' }
+        );
+        return { ghost, animation };
+      };
+
+      const startSurvivorAnimations = () => {
+        const started = [];
+        for (const task of moveTasks) {
+          task.ghost.classList.add('pushing');
+          const moveAnim = task.ghost.animate(
+            [{ transform: 'translate(0px, 0px)' }, { transform: `translate(${task.dx}px, ${task.dy}px)` }],
+            {
+              duration: PUSH_MOVE_MS,
+              // 所有被推动的格子同时起步、同时到位；不要前段一口气冲完的曲线。
+              easing: 'cubic-bezier(0.2, 0.2, 0.6, 1)',
+              fill: 'both',
+            }
+          );
+          // 滑到目标格就落位，不必等整段动画结束。
+          moveAnim.finished.then(task.settleMove, () => {});
+          started.push(moveAnim.finished);
+        }
+        for (const item of laterGhosts) {
+          const outAnim = item.stillExists
+            ? item.ghost.animate(
+              [
+                { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+                { transform: 'translate(26px, -18px) scale(0.72)', opacity: 0 },
+              ],
+              { duration: 360, easing: 'ease-in', fill: 'both' }
+            )
+            : item.ghost.animate(
+              [
+                { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1, filter: 'brightness(1)' },
+                { transform: 'translate(0px, 34px) scale(0.78) rotate(-7deg)', opacity: 0, filter: 'brightness(1.35)' },
+              ],
+              { duration: 430, easing: 'ease-in', fill: 'both' }
+            );
+          started.push(outAnim.finished);
+        }
+        return started;
+      };
+
+      const flashJumpPartner = () => {
+        if (!anim.result.jumped || !anim.result.conflictPartner) return;
+        const partnerCell = newCells.get(anim.result.conflictPartner);
+        if (partnerCell) {
+          partnerCell.el.classList.remove('jump-flash');
+          partnerCell.el.classList.add('jump-flash');
+        }
+      };
+
+      // 第一步：点击的兽决飞向落点。覆盖飞向目标格；插入飞向新技能将挤入的格子缝。
+      let targetRect = (lostOld && lostOld.rect) || (appliedCell && appliedCell.rect) || null;
+      if (!isCover && appliedCell && appliedCell.rect) {
+        targetRect = {
+          left: pushesLeft ? appliedCell.rect.left + appliedCell.rect.width : appliedCell.rect.left,
+          top: appliedCell.rect.top + appliedCell.rect.height / 2,
+          width: 0,
+          height: 0,
+        };
+      }
+      const flight = anim.cardRect && targetRect
+        ? createBookGhost(
+          anim.card,
+          anim.cardRect,
+          targetRect,
+          isCover
+            ? { duration: CARD_FLIGHT_MS, cover: true }
+            : { duration: CARD_FLIGHT_MS, endScale: CARD_INSERT_END_SCALE }
+        )
+        : null;
+      if (flight) {
+        cleanups.push(() => flight.ghost.remove());
+        try {
+          await flight.animation.finished;
+        } catch (err) { /* 动画被取消时继续落书 */ }
+        flight.ghost.remove();
+      }
+
+      if (targetGhost) targetGhost.remove();
+
+      if (isCover) {
+        // 覆盖：碎裂后直接顶上新技能，落位更重、更强。
+        if (lostOld) playImpactFx(lostOld, { cover: true });
+        await wait(COVER_REVEAL_DELAY_MS);
+        revealApplied('cover');
+        flashJumpPartner();
+        if (anim.blueKnocked) playSuccessFx(anim, appliedCell, 0);
+        const animations = startSurvivorAnimations();
+        if (animations.length) await Promise.all(animations);
+        await wait(COVER_HOLD_MS);
+      } else {
+        // 插入：书已落在格子缝。新技能从缝里挤出并放大，所有被推动的图标同时滑动，
+        // 被顶技能在同一刻碎裂；三者同起同落，不再先碎再推。
+        if (lostOld) playImpactFx(lostOld, { cover: false });
+        flashJumpPartner();
+        const inserting = createInsertingGhost();
+        const animations = startSurvivorAnimations();
+        if (inserting) {
+          cleanups.push(() => inserting.ghost.remove());
+          animations.push(inserting.animation.finished);
+        }
+        await Promise.all(animations);
+        if (inserting) inserting.ghost.remove();
+        revealApplied(null);
+        if (anim.blueKnocked) playSuccessFx(anim, appliedCell, 0);
+      }
+    } catch (err) {
+      console.error(err);
+      await wait(180);
+    } finally {
+      for (const cleanup of cleanups) {
+        try { cleanup(); } catch (err) { /* ignore cleanup error */ }
+      }
+    }
+
+    if (anim.win && anim.blueKnocked) {
+      // 让成功演出和连击飘字完整展示后再弹胜利弹层。
+      await wait(460);
+    }
+    finishResolution(anim);
+  }
+
+  /* ------------------------------ click / keyboard ------------------------------ */
+
+  function handleAction(action, el) {
+    if (!action) return;
+
+    if (state.busy) return;
+
+    switch (action) {
+      case 'home-classic':
+        startNextClassicStage();
+        break;
+      case 'home-challenge':
+        goChapters();
+        break;
+      case 'open-rules':
+        openRulesModal();
+        break;
+      case 'close-modal':
+        closeModal();
+        break;
+      case 'chapters-back':
+        goHome();
+        break;
+      case 'stages-back':
+        if (state.mode === 'classic') goHome();
+        else goChapters();
+        break;
+      case 'open-chapter': {
+        const chapterIndex = Number(el.dataset.chapter);
+        const chapter = getChapter(chapterIndex);
+        if (!chapter) break;
+        if (chapter.firstIndex > getUnlocked('challenge')) {
+          showToast('先通关前面的大关');
+          break;
+        }
+        goStageList('challenge', chapter.index);
+        break;
+      }
+      case 'start-stage': {
+        const index = Number(el.dataset.index);
+        const mode = state.mode === 'classic' ? 'classic' : 'challenge';
+        if (!Number.isInteger(index)) break;
+        if (index > getUnlocked(mode)) {
+          showToast(`先通关第 ${index - 1} 关`);
+          break;
+        }
+        startStage(mode, index);
+        break;
+      }
+      case 'game-back':
+        requestLeaveConfirm();
+        break;
+      case 'open-settings':
+        openSettingsModal();
+        break;
+      case 'play-card': {
+        const index = Number(el.dataset.index);
+        applyCard(index);
+        break;
+      }
+      case 'confirm-primary':
+        handleConfirmAction();
+        break;
+      case 'settings-restart':
+        requestRestartConfirm();
+        break;
+      case 'settings-leave':
+        requestLeaveConfirm();
+        break;
+      case 'settings-clear-data':
+        requestClearLocalDataConfirm();
+        break;
+      case 'victory-next': {
+        if (!state.modal || state.modal.type !== 'victory') break;
+        const mode = state.modal.mode;
+        const nextIndex = state.modal.stageIndex + 1;
+        if (!getStage(mode, nextIndex)) break;
+        startStage(mode, nextIndex);
+        break;
+      }
+      case 'victory-again': {
+        if (!state.modal || state.modal.type !== 'victory') break;
+        const mode = state.modal.mode;
+        startStage(mode, state.modal.stageIndex);
+        break;
+      }
+      case 'victory-return': {
+        if (!state.modal || state.modal.type !== 'victory') break;
+        const mode = state.modal.mode;
+        if (mode === 'classic') goHome();
+        else if (mode === 'challenge') goStageList('challenge', state.modal.chapter || state.chapter || 1);
+        else goHome();
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  function onClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const overlay = target.closest('.modal-overlay');
+    if (overlay && target === overlay) {
+      if (state.modal && state.modal.dismissible) {
+        closeModal();
+      }
+      return;
+    }
+
+    const actionEl = target.closest('[data-action]');
+    if (!actionEl) return;
+    if (actionEl.disabled) return;
+    if (state.busy) return;
+
+    // Modal 打开时，底层界面的按钮不应该响应；overlay 已盖住，但这里再保护一次。
+    if (state.modal && !actionEl.closest('.modal-overlay')) return;
+
+    handleAction(actionEl.dataset.action, actionEl);
+  }
+
+  function onKeyDown(event) {
+    if (event.key === 'Escape' && state.modal && state.modal.dismissible) {
+      closeModal();
+    }
+  }
+
+  document.addEventListener('click', onClick);
+  document.addEventListener('keydown', onKeyDown);
+  if (!autoEnterClassicIfNeeded()) {
+    renderApp();
+    renderModal();
+  }
+})();

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PIPELINE_DIR="/home/ubuntu/workspace/jimeng-image-pipeline"
+ART_DIR="/home/ubuntu/dashu/art"
+
+exec python3 "$PIPELINE_DIR/pipeline.py" --out-dir "$ART_DIR" "$@"
