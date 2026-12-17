@@ -88,6 +88,8 @@ node tools/build-data.js   # 重新从 vendor/cbg 生成技能数据与顺序表
 | `tools/build-data.js` | 生成技能数据和顺序表的构建脚本 |
 | `tools/serve.js` | 单文件 Node 静态服务器 |
 | `docs/PRD.md` | 产品需求文档 v0.5（历史修订 + v0.6 当前规则摘要） |
+| `docs/STYLE.md` | 整体视觉风格方案：朱批兽卷 / The Cinnabar Codex（风格提案） |
+| `docs/style-preview.html` | 视觉风格预览页（含色板、组件与 AI 生图规范示意） |
 
 ## 存档与迁移
 
