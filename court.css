@@ -1,0 +1,367 @@
+﻿/* 紫金仙境。所有插画和饰件来自背景原图及透明图集，切片见 tools/import-court.ps1。 */
+body {
+  background: #10132b url("assets/court/palace.jpg") center / cover fixed no-repeat;
+}
+body::before { background: none; }
+.screen.game-screen {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  max-width: min(624px, max(320px, 97.4dvh));
+  padding: var(--safe-top) 0 var(--safe-bottom);
+  background: url("assets/court/palace.jpg") center 69% / cover no-repeat;
+  justify-content: safe center;
+}
+@media (min-width: 625px), (min-aspect-ratio: 1/1) {
+  body::before { backdrop-filter: blur(12px) brightness(.48); }
+}
+/* Retain the side buildings on tall screens. Blend the full-width image
+   into the sky and pavement of the same, aspect-preserving backdrop. */
+@media (max-aspect-ratio: 4/5), (min-height: 781px) {
+  .game-screen::before {
+    content:"";
+    position:absolute; z-index:-1; pointer-events:none;
+    width:100%; aspect-ratio:1122 / 1402;
+    top:max(0px, calc((100% - 124.955cqw) * .77));
+    background:url("assets/court/palace.jpg") center / contain no-repeat;
+    mask-image:linear-gradient(transparent,black 23%,black 91%,transparent);
+  }
+}
+.game-screen > * { flex-shrink: 0; }
+.game-top {
+  position:relative;
+  min-height:0;
+  height:clamp(14cqw, 12cqh, 23cqw);
+  margin-inline:5%;
+  z-index:1;
+}
+.game-top::before {
+  content:"";
+  position:absolute;
+  width:27%; height:127%; right:11%; top:-6%;
+  background:url("assets/court/dragon.png") center / contain no-repeat;
+  pointer-events:none;
+  z-index:-1;
+}
+.game-top .icon-btn {
+  position:absolute; width:max(40px, 9.5cqw); height:max(40px, 9.5cqw);
+  background: url("assets/court/back.png") center / 89% no-repeat;
+  border:0; box-shadow:none;
+}
+.game-top [data-action=open-settings] {
+  right:0; top:36%;
+  background-image:url("assets/court/settings.png");
+  background-size:78%;
+}
+.game-top .topbar-title {
+  position:absolute; left:13%; width:46%; text-align:center;
+  white-space:nowrap;
+}
+.game-top .topbar-title h1 {
+  font: 900 5.95cqw/1.2 var(--font-display);
+  color:#fff0bd;
+  letter-spacing:.035em;
+  text-shadow:0 1px #c98136,0 2px 3px #150817,0 0 10px #ed9d415c;
+}
+.game-top .topbar-title p {
+  color:#fff8ed; font-size:clamp(10px,2.78cqw,15px); font-weight:600;
+  letter-spacing:0; margin:1cqw 0 0;
+  text-shadow:0 1px 3px #100c26;
+}
+
+/* Counters include their own emblems and transparent light spill. */
+.game-screen .stat-row {
+  margin:0 5%;
+  gap:0;
+  position:relative;
+  z-index:2;
+  --counter:clamp(13cqw, 9cqh, 16cqw);
+  height:var(--counter);
+  align-items:center;
+}
+/* Both emblems are baked into the left cap. Their PNGs have different gutters. */
+.stat-row .stat-chip {
+  min-height:0; margin:0; padding:0 0 0 calc(var(--counter) * 1.04);
+  height:100%; border:0; border-radius:0; box-shadow:none; background:none;
+  border-image:url("assets/court/best.png") 0 110 0 198 fill /
+    0 calc(var(--counter) * 110 / 198) 0 var(--counter);
+}
+.stat-row .stat-chip.current {
+  height:calc(var(--counter) * 186 / 198);
+  border-image-source:url("assets/court/current.png");
+}
+.stat-row .stat-label {
+  font-size:clamp(10px,2.75cqw,14px); font-weight:700;
+  color:#fff4de; line-height:1.2;
+}
+.stat-row .stat-value {
+  margin:0; color:#ffe7ad; line-height:1.04;
+  font-size:clamp(15px,4.35cqw,23px);
+}
+/* The pill has 58px end caps on a 102px-high source. Stretch only the blank centre. */
+.game-screen .progress-section, .game-screen .panel-tag, .game-screen .special-goal:not(.lost),
+.game-screen .round-type, .game-screen .round-hint, .game-screen .book-card .book-meta .book-category {
+  background:none;
+  border-image:url("assets/court/pill.png") 0 58 fill / 0 calc(var(--pill-h) * 58 / 102);
+  height:var(--pill-h);
+}
+.game-screen .progress-section {
+  position:relative;
+  margin:1cqw 7% 0;
+  --pill-h:clamp(32px,7.4cqw,46px);
+  --track:calc(var(--pill-h) * .26);
+  overflow:visible;
+}
+.progress-section::before {
+  content:""; position:absolute; left:-1.4%; top:-7%; height:114%; width:8%;
+  background:url("assets/court/bolt.png") center / contain no-repeat;
+}
+.progress-head {
+  margin:0; padding:calc(var(--pill-h) * .12) 0 0 8%; font-size:clamp(10px,2.45cqw,14px);
+  font-weight:700; line-height:1.1; color:#ffeabb;
+}
+.progress-head strong {
+  position:absolute; right:4%; top:53%; translate:0 -50%;
+  color:#fff1c5; font-size:clamp(12px,3.15cqw,18px);
+}
+.progress-track {
+  position:absolute; top:55%; left:7.5%; width:76%; height:var(--track);
+  background:none; border:0; box-shadow:none; overflow:visible;
+  border-image:url("assets/court/pill.png") 0 58 fill / 0 calc(var(--track) * 58 / 102);
+}
+.progress-fill {
+  background:none; box-shadow:none;
+}
+.progress-fill::after {
+  inset:-65% calc(var(--track) * -.6); opacity:1; background:none;
+  border-image:url("assets/court/energy.png") 0 42 fill / 0 calc(var(--track) * 2.3 * 42 / 76);
+}
+.progress-track[aria-valuenow="0"] .progress-fill::after { content:none; }
+
+/* The pedestal and the portrait are independent, so the portrait can float. */
+.game-screen .pet-panel {
+  padding:0; gap:0; border:0; box-shadow:none; background:none;
+  align-items:center; overflow:visible;
+  margin:clamp(0px, 1.2cqh, 3cqw) 3% 0 1%;
+}
+.pet-panel .pet-side {
+  flex:0 0 34%; width:34%;
+  height:auto; aspect-ratio:.837;
+  z-index:2; text-align:center; pointer-events:none;
+}
+.pet-side::before {
+  content:""; position:absolute; width:109%; aspect-ratio:388/335; bottom:-4%;
+  background:url("assets/court/platform.png") center/contain no-repeat;
+}
+.pet-side .pet-portrait {
+  position:absolute; top:-5%; width:74%; height:auto; aspect-ratio:auto;
+  border:0; border-radius:0; background:none; box-shadow:none;
+}
+.pet-side .pet-name, .pet-side .pet-count {
+  position:absolute; width:100%; color:#fff4d3; font-weight:800;
+  text-shadow:0 1px 2px #27101a,0 0 4px #3c0e00;
+}
+.pet-side .pet-name { top:61%; font-size:3.6cqw; }
+.pet-side .pet-count { top:72%; font-size:2.9cqw; }
+.pet-main {
+  position:relative;
+  padding:5.4cqw 4.6cqw 5.4cqw;
+  border-image:url("assets/court/board.png") 96 fill / min(10cqw,10cqh);
+}
+.pet-main-head {
+  margin:0 .7cqw 1.45cqw;
+  gap:.7cqw;
+}
+.panel-tag, .special-goal:not(.lost) {
+  border-width:0; --pill-h:clamp(19px,5.2cqw,29px);
+  color:#ffe2a3; font-weight:700;
+  padding:0 1.6cqw;
+}
+.panel-tag { font-size:clamp(10px,2.6cqw,15px); letter-spacing:0; }
+.special-goal { font-size:clamp(9px,2.4cqw,14px); gap:.4cqw; }
+.panel-tag::before, .special-goal:not(.lost)::before, .round-hint::before {
+  content:""; display:block; width:1.24em; height:1.22em; flex:none; margin-right:.35em;
+  background:url("assets/court/book.png") center / contain no-repeat;
+}
+.special-goal:not(.lost)::before {
+  background-image:url("assets/court/shield.png");
+  height:1.42em;
+}
+.special-goal:not(.lost) .special-goal-icon { display:none; }
+.page-hint { color:#ffedc9; font-size:clamp(10px,2.5cqw,14px); }
+.skill-grid {
+  column-gap:2cqw; row-gap:1.1cqw;
+}
+.game-screen .skill-cell, .game-screen .skill-cell.filled, .game-screen .skill-cell.empty,
+.fx-layer .skill-cell.ghost {
+  border:0; border-radius:0; overflow:visible;
+  background:url("assets/court/slot.png") center / 108% auto no-repeat;
+  box-shadow:none;
+}
+.game-screen .skill-cell { aspect-ratio:232/215; width:100%; place-self:center; }
+.skill-cell.empty::after { content:none; }
+.game-screen .skill-cell .skill-icon { width:min(88%,44px); }
+.game-screen .skill-badge {
+  font-size:clamp(8px,2.05cqw,13px);
+  right:-.7cqw; bottom:-.35cqw;
+  padding:.1em .34em;
+}
+
+/* Action row and real clickable cards, including the no-cards animation frame. */
+.game-screen.battle-log-hidden .round-line {
+  position:relative; z-index:2;
+  align-self:center; margin:0; padding:0; gap:0;
+  --round-h:clamp(32px,8.6cqw,49px);
+  height:var(--round-h); min-height:0;
+}
+.round-line .round-pill, .round-line .round-type, .round-hint {
+  display:flex; align-items:center; justify-content:center;
+  border-width:0; padding:0; font-size:clamp(10px,2.58cqw,15px);
+  color:white; font-weight:700; line-height:1; white-space:nowrap;
+  --pill-h:calc(var(--round-h) * .78);
+  width:20cqw;
+}
+.round-line .round-pill {
+  position:relative; z-index:1; color:#fff0b7; height:100%; width:22cqw;
+  margin-right:-3cqw; background:none;
+  border-image:url("assets/court/round.png") 0 105 fill / 0 calc(var(--round-h) * 105 / 156);
+}
+.round-hint {
+  width:42cqw; font-size:clamp(9px,2.42cqw,14px); color:#fff2d5;
+}
+.round-hint::before { background-image:url("assets/court/hand.png"); height:1.55em; }
+.game-screen .book-tray {
+  margin:0 auto; gap:1.2cqw;
+  grid-template-columns:repeat(3,var(--card-w));
+  grid-template-rows:100%;
+}
+.game-screen .book-tray, .game-screen.battle-log-hidden:not(:has(.book-tray))::after {
+  --card-w:29.86cqw;
+  height:calc(var(--card-w) * 311 / 302);
+}
+.game-screen.battle-log-hidden:not(:has(.book-tray))::after { content:""; flex:none; }
+.book-tray .book-card {
+  width:100%; height:auto; min-height:0; aspect-ratio:302/311;
+  padding:0 7%; gap:0; overflow:visible;
+  box-shadow:none; border:0;
+}
+.book-tray .book-card.group-high, .book-ghost.group-high {
+  background:url("assets/court/red-book.png") center / contain no-repeat;
+  border:0;
+}
+.book-card .book-meta {
+  height:19%; margin-top:8%; gap:1cqw; width:100%;
+}
+.book-card .book-tier, .book-card .book-category {
+  background:none; padding:0; border:0;
+  font-weight:800; font-size:clamp(9px,2.48cqw,14px);
+  color:#fff6cc; text-shadow:0 1px 2px #5f0600;
+}
+.book-tray .book-card .book-meta .book-category {
+  --pill-h:max(16px,calc(var(--card-w) * .17));
+  padding:0 1.25cqw;
+  background:none;
+}
+.book-card .book-icon {
+  width:min(40%,44px); height:auto; aspect-ratio:1; flex:none;
+  margin-top:3%; overflow:hidden;
+  box-shadow:none; background:none;
+}
+.book-icon .skill-icon { width:100%; }
+.book-card .book-name {
+  width:100%; min-height:0; height:23%; margin-top:0;
+  color:#fff1cc; font-size:clamp(10px,2.84cqw,16px); letter-spacing:0;
+  text-shadow:0 1px 2px #600600;
+}
+.book-card .book-name .main-mark { padding:0; margin-left:2px; background:none; box-shadow:none; color:#ffcf65; }
+.book-card:enabled:active { filter:brightness(1.24); }
+.game-screen .pet-panel.success-pulse { animation:none; }
+
+/* Keep the full 4x4 board visible on the nearly square source layout. */
+@container (aspect-ratio >= 16/25) {
+  .game-top { height:13.55cqh; }
+  .game-screen .stat-row { --counter:12.5cqh; margin:-.6cqh 11% 0; }
+  .game-screen .progress-section {
+    --pill-h:6cqh; margin:-1cqh 11% 0; z-index:2;
+  }
+  .progress-head { font-size:min(2.45cqw,2.2cqh); }
+  .game-screen .pet-panel {
+    height:46cqh; margin:-1.7cqh 8.8% 0 6%;
+  }
+  .pet-panel .pet-side { flex-basis:33%; left:3.2cqw; bottom:1.2cqh; }
+  .pet-main {
+    height:100%; display:flex; flex-direction:column;
+    padding:3.6cqh 6cqw 3.9cqh;
+  }
+  .pet-main-head { flex:none; margin:0 0 .8cqh; }
+  .panel-tag, .special-goal:not(.lost) { --pill-h:4.45cqh; }
+  .skill-grid {
+    flex:1; min-height:0; gap:.72cqh 2.1cqw;
+    grid-template-rows:repeat(4,minmax(0,1fr));
+  }
+  .game-screen .skill-cell { min-height:0; width:min(100%,8.28cqh); }
+  .game-screen .skill-cell .skill-icon { width:min(8.1cqw,6.65cqh,44px); }
+  .game-screen.battle-log-hidden .round-line {
+    margin-top:-3.4cqh; --round-h:6.9cqh;
+  }
+  .round-line .round-pill { width:17cqw; }
+  .round-line .round-type { width:16cqw; }
+  .round-hint { width:33cqw; font-size:2.24cqw; }
+  .game-screen .book-tray, .game-screen.battle-log-hidden:not(:has(.book-tray))::after {
+    margin:-1.7cqh auto 0; --card-w:min(23.5cqw,22.14cqh);
+  }
+  .book-card .book-tier, .book-card .book-category { font-size:2.13cqw; }
+  .book-card .book-meta { margin-top:8%; gap:.4cqw; }
+  .book-card .book-name { font-size:max(10px,2.25cqw); }
+  .book-card .book-icon { width:min(7.85cqw,7.55cqh,44px); }
+}
+@container (16/25 <= aspect-ratio < 4/5) {
+  .game-screen .stat-row { margin-inline:5%; --counter:11.4cqh; }
+  .game-screen .progress-section { margin-inline:6%; }
+  .game-screen .pet-panel { margin-inline:1% 3%; }
+  .pet-panel .pet-side { left:0; }
+  .pet-main { padding-inline:4.8cqw; }
+  .game-screen .skill-cell .skill-icon { width:min(9.5cqw,44px); }
+  .game-screen .book-tray, .game-screen.battle-log-hidden:not(:has(.book-tray))::after {
+    --card-w:min(29.86cqw,22.14cqh);
+  }
+  .book-card .book-meta { margin-top:6%; }
+  .book-card .book-icon { width:min(10.6cqw,44px); }
+  .book-card .book-tier, .book-card .book-category { font-size:max(9px,2.48cqw); }
+  .book-card .book-name { font-size:max(10px,2.85cqw); }
+  .round-line .round-pill { width:22cqw; }
+  .round-line .round-type { width:20cqw; }
+  .round-hint { width:42cqw; font-size:clamp(9px,2.42cqw,14px); }
+}
+@container (aspect-ratio < 16/25) {
+  .game-top { margin-bottom:1cqh; }
+  .game-screen .stat-row { margin-bottom:.9cqh; }
+  .game-screen .pet-panel { margin-top:2cqh; }
+  .game-screen.battle-log-hidden .round-line { margin-top:.75cqh; }
+}
+@container (3/5 <= aspect-ratio < 16/25) {
+  .game-screen .pet-panel { margin-top:0; }
+  .game-top { margin-bottom:0; }
+  .game-screen .stat-row { margin-bottom:0; }
+}
+@container (max-width:345px) {
+  .game-top .topbar-title { width:49%; }
+  .game-top .topbar-title p { letter-spacing:0; font-size:9.5px; }
+  .game-top .topbar-title h1 { font-size:5.7cqw; }
+  .game-screen .progress-section { margin-inline:4%; }
+}
+@container (max-aspect-ratio: 1/2) {
+  .game-top { margin-bottom:2.6cqh; }
+  .game-screen .stat-row { margin-bottom:1.2cqh; }
+  .game-screen .pet-panel { margin-top:3cqh; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .game-top::before { animation:dragon-drift 5s ease-in-out infinite alternate; }
+  .pet-side .pet-portrait { animation:pet-float 3.2s ease-in-out infinite alternate; }
+  .pet-side::before, .progress-fill::after { animation:light-pulse 2s ease-in-out infinite alternate; }
+  .success-pulse .pet-side::before, .success-pulse .pet-main { animation:light-hit .65s ease-out; }
+}
+@keyframes dragon-drift { to { transform:translate(-4%,-3%) rotate(-5deg); opacity:.8; } }
+@keyframes pet-float { to { transform:translateY(-5%); } }
+@keyframes light-pulse { to { filter:brightness(1.18); } }
+@keyframes light-hit { 35% { filter:brightness(1.52); } }

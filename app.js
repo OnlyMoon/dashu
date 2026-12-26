@@ -180,11 +180,7 @@
   };
 
   function petPortraitHtml() {
-    return `
-      <picture class="pet-portrait" aria-hidden="true">
-        <source type="image/webp" srcset="assets/beasts/shuling-portrait.webp">
-        <img src="assets/beasts/shuling-portrait.png" alt="" draggable="false" decoding="async" width="320" height="320">
-      </picture>`;
+    return '<img class="pet-portrait" src="assets/court/portrait.png" alt="" draggable="false" width="301" height="323">';
   }
 
   // 胜利界面的神兽：即梦纯文生图产物（art/20261217-172116-fd09bf）。
@@ -1622,7 +1618,7 @@
     const stage = state.stage;
     const initialRed = isClassic ? Math.max(0, Number(stage.coreHigh) || 0) : 0;
     const initialBlue = Math.max(0, n - initialRed);
-    const title = isClassic ? `经典 · 第 ${stage.index} 关` : `挑战 · 第 ${stage.index} 关`;
+    const title = `${isClassic ? '经典' : '挑战'}·第${stage.index}关`;
     const subtitle = isClassic
       ? `${n} 技能 · ${initialRed > 0 ? `${initialRed} 红 ${initialBlue} 蓝起手` : '全蓝起手'}`
       : `第 ${stage.chapter} 大关 · ${n} 技能 · 特殊×${stage.specials}`;
@@ -1661,24 +1657,22 @@
     return `
       <div class="screen game-screen${SHOW_BATTLE_LOG ? '' : ' battle-log-hidden'}">
         <header class="topbar game-top">
-          <button type="button" class="icon-btn" data-action="game-back" aria-label="返回">${ICONS.back}</button>
+          <button type="button" class="icon-btn" data-action="game-back" aria-label="返回"></button>
           <div class="topbar-title">
             <h1>${esc(title)}</h1>
             <p>${esc(subtitle)}</p>
           </div>
-          <button type="button" class="icon-btn" data-action="open-settings" aria-label="设置">${ICONS.gear}</button>
+          <button type="button" class="icon-btn" data-action="open-settings" aria-label="设置"></button>
         </header>
 
         <section class="stat-row" aria-label="用书记录">
           <div class="stat-chip best">
-            <span class="stat-icon">${ICONS.crown}</span>
             <div>
               <span class="stat-label">最佳用书</span>
               <strong class="stat-value">${statLeadValue}</strong>
             </div>
           </div>
           <div class="stat-chip current">
-            <span class="stat-icon">${ICONS.scroll}</span>
             <div>
               <span class="stat-label">本局用书</span>
               <strong class="stat-value">${state.usedBooks}</strong>
@@ -2519,10 +2513,11 @@
 
   function collectPreloadUrls() {
     const urls = collectCssAssetUrls();
-    urls.add('assets/bg/sanjie-bookshop.webp');
+    urls.delete('assets/bg/sanjie-bookshop.webp');
+    urls.add('assets/court/palace.jpg');
     const beastExt = supportsWebp() ? 'webp' : 'png';
     urls.add(`assets/beasts/shuling-awakened.${beastExt}`);
-    urls.add(`assets/beasts/shuling-portrait.${beastExt}`);
+    urls.add('assets/court/portrait.png');
     if (ICON_ATLAS && ICON_ATLAS.url) urls.add(ICON_ATLAS.url);
     return Array.from(urls);
   }
