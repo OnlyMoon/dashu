@@ -161,7 +161,7 @@
   const PUSH_MOVE_MS = 460;
 
   // 点击兽决 → 飞入落点 → 推书 / 覆盖落位 的阶段节奏。
-  const CARD_FLIGHT_MS = 310;
+  const CARD_FLIGHT_MS = 230;
   const CARD_INSERT_END_SCALE = 0.32;
   const INSERT_START_SCALE = 0.26;
   const COVER_REVEAL_DELAY_MS = 70;
@@ -1328,7 +1328,6 @@
     if (!root) return;
     const oldScreen = root.querySelector('.screen');
     const keepGameScroll = Boolean(oldScreen && oldScreen.classList.contains('game-screen') && state.screen === 'game');
-    const previousFill = oldScreen?.querySelector('.progress-fill')?.style.width;
     const oldScrollTop = oldScreen ? oldScreen.scrollTop : 0;
     if (state.screen === 'home') {
       root.innerHTML = renderHome();
@@ -1342,12 +1341,6 @@
     if (keepGameScroll) {
       const newScreen = root.querySelector('.screen');
       if (newScreen) newScreen.scrollTop = oldScrollTop;
-      const fill = newScreen?.querySelector('.progress-fill');
-      if (fill && previousFill && previousFill !== fill.style.width && !prefersReducedMotion()) {
-        fill.animate([{ width: previousFill }, { width: fill.style.width }], {
-          delay: CARD_FLIGHT_MS, duration: 420, easing: 'ease-out', fill: 'backwards',
-        });
-      }
     }
   }
 
@@ -1363,7 +1356,6 @@
       <div class="screen home-screen">
         <button type="button" class="icon-btn home-settings" data-action="open-settings" aria-label="设置">${ICONS.gear}</button>
         ${logoHtml()}
-        <div class="home-spirit" aria-hidden="true"><img src="assets/beasts/shuling-base.webp" alt="" draggable="false"></div>
         <div class="home-cta">
           <button type="button" class="mode-btn jade" data-action="home-classic">
             <span class="mode-title">经典模式</span>
@@ -1437,13 +1429,13 @@
         <div class="stage-summary">
           <div>
             <h2>选择大关</h2>
-            <p>全红通关 · 保留全部特殊技能得完美</p>
+            <p>技能越多，特殊越多；保全部特殊才完美</p>
           </div>
           <span class="stage-progress">已通关 ${clearedTotal}/${CHALLENGE_STAGE_COUNT}${perfectTotal ? ` · 完美 ${perfectTotal}` : ''}</span>
         </div>
         <div class="chapter-list">${rows}</div>
         <div class="stage-note">
-          每章的特殊技能逐关增加，最多 ${MAX_SPECIALS} 个。失去特殊技能仍可通关。
+          <strong>说明：</strong>每个大关含多个小关；同一大关内技能数相同，特殊技能数量按小关线性递增到 ${MAX_SPECIALS} 个。全红即通关，全部特殊技能保留才算完美通关；掉了仍可继续全红通关。关卡数据可在 config/stages.js 中调整。
         </div>
       </div>`;
   }
@@ -1494,7 +1486,7 @@
         <div class="stage-summary">
           <div>
             <h2>选择小关</h2>
-            <p>第 ${chapter.firstIndex}–${chapter.lastIndex} 关 · 全红通关</p>
+            <p>第 ${chapter.firstIndex}-${chapter.lastIndex} 关 · 全红通关，保特殊冲完美</p>
           </div>
           <span class="stage-progress">本章通关 ${cleared}/${total}${perfect ? ` · 完美 ${perfect}` : ''}</span>
         </div>
@@ -1515,7 +1507,6 @@
     return `
       <div class="skill-cell filled quality-${quality}${sp ? ' sp' : ''}" role="img" data-name="${name}" data-index="${index}" data-quality="${quality}" data-sp="${sp ? '1' : '0'}" aria-label="${name}，${esc(tierLabel(skill.tier))}，${slotLabel}">
         ${atlasIconHtml(skill.icon, 'skill-icon')}
-        <span class="cell-caption">${esc(skill.name.replace(/^(高级|超级)/, ''))}</span>
         <span class="skill-badge">${badgeText}</span>
         ${sp ? '<span class="skill-star" aria-hidden="true">★</span>' : ''}
       </div>`;
@@ -1638,7 +1629,7 @@
     const progressLabel = isClassic && n === 4 ? '四红进度' : '全红进度';
     const statLeadValue = esc(formatBest(getBestBooksForCurrent()));
     const visible = pet.slice(0, Math.min(n, VISIBLE_SLOTS));
-    const pageHint = `${n} 技能 · 目标全红`;
+    const pageHint = '4×4 技能格';
     const headChip = isClassic
       ? `<span class="page-hint">${pageHint}</span>`
       : (specialGoalHtml() || `<span class="page-hint">${pageHint}</span>`);
@@ -1664,7 +1655,7 @@
       ? `<span class="round-type type-${state.attackType}">${esc(attackTypeText)}</span>`
       : '';
     const roundHint = hasCurrentRound
-      ? '选一本要诀打入'
+      ? '点击一张红书立即打入'
       : (isClassic ? (n === 4 ? '四红达成' : '全红达成') : '全红改书成功');
 
     return `
@@ -1678,37 +1669,39 @@
           <button type="button" class="icon-btn" data-action="open-settings" aria-label="设置">${ICONS.gear}</button>
         </header>
 
-        <div class="companion">
-          ${petPortraitHtml()}
-          <section class="stat-row" aria-label="用书记录">
-            <div class="stat-chip best">
-              <span class="stat-icon">${ICONS.crown}</span>
-              <div>
-                <span class="stat-label">最佳用书</span>
-                <strong class="stat-value">${statLeadValue}</strong>
-              </div>
+        <section class="stat-row" aria-label="用书记录">
+          <div class="stat-chip best">
+            <span class="stat-icon">${ICONS.crown}</span>
+            <div>
+              <span class="stat-label">最佳用书</span>
+              <strong class="stat-value">${statLeadValue}</strong>
             </div>
-            <div class="stat-chip current">
-              <span class="stat-icon">${ICONS.scroll}</span>
-              <div>
-                <span class="stat-label">本局用书</span>
-                <strong class="stat-value">${state.usedBooks}</strong>
-              </div>
+          </div>
+          <div class="stat-chip current">
+            <span class="stat-icon">${ICONS.scroll}</span>
+            <div>
+              <span class="stat-label">本局用书</span>
+              <strong class="stat-value">${state.usedBooks}</strong>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section class="progress-section">
-            <div class="progress-head">
-              <span>${progressLabel}</span>
-              <strong>${red}/${n}</strong>
-            </div>
-            <div class="progress-track" role="progressbar" aria-label="${progressLabel}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${red}">
-              <div class="progress-fill" style="width:${percent.toFixed(2)}%"></div>
-            </div>
-          </section>
-        </div>
+        <section class="progress-section">
+          <div class="progress-head">
+            <span>${progressLabel}</span>
+            <strong>${red}/${n}</strong>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="${progressLabel}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${red}">
+            <div class="progress-fill" style="width:${percent.toFixed(2)}%"></div>
+          </div>
+        </section>
 
         <section class="pet-panel" aria-label="灵宠打书台">
+          <div class="pet-side">
+            ${petPortraitHtml()}
+            <span class="pet-name">灵宠</span>
+            <span class="pet-count">${n} 技能</span>
+          </div>
           <div class="pet-main">
             <div class="pet-main-head">
               <span class="panel-tag">打书台</span>
@@ -1728,7 +1721,7 @@
           <span class="round-hint">${roundHint}</span>
         </div>
 
-        <section class="book-tray" aria-label="待用红书">${cards}</section>
+        ${hasCurrentRound ? `<section class="book-tray" aria-label="待用红书">${cards}</section>` : ''}
       </div>`;
   }
 
@@ -2138,34 +2131,17 @@
     const dx = targetX - (cardRect.left + cardRect.width / 2);
     const dy = targetY - (cardRect.top + cardRect.height / 2);
     const endScale = Number.isFinite(opts.endScale) ? opts.endScale : 0.82;
-    // 飞页沿同一条弧线错时跟随，播放完自动清理。
-    const bend = (dx > 0 ? -1 : 1) * Math.min(38, Math.abs(dy) * 0.18);
-    const duration = opts.duration || CARD_FLIGHT_MS;
-    for (let i = 1; i <= 3; i++) {
-      const page = document.createElement('i');
-      page.className = 'flying-page';
-      page.style.left = `${startX + 22}px`;
-      page.style.top = `${startY + 19}px`;
-      fxLayer.appendChild(page);
-      const drift = bend * (1 + i * 0.32);
-      const trail = page.animate([
-        { transform: 'scale(.4)', opacity: 0 },
-        { transform: `translate(${dx * .46 + drift}px, ${dy * .5}px) rotate(${i * 38}deg)`, opacity: .95 },
-        { transform: `translate(${dx}px, ${dy}px) scale(.2) rotate(180deg)`, opacity: 0 },
-      ], { duration, delay: i * 28, easing: 'ease-out' });
-      trail.finished.then(() => page.remove(), () => page.remove());
-    }
     const animation = ghost.animate(
       [
         { transform: 'translate(0px, 0px) scale(1.08) rotate(-3deg)', opacity: 0.98 },
         {
-          transform: `translate(${(dx * 0.5 + bend).toFixed(1)}px, ${(dy * 0.5 - 18).toFixed(1)}px) scale(0.92) rotate(4deg)`,
+          transform: `translate(${(dx * 0.55).toFixed(1)}px, ${(dy * 0.5 - 18).toFixed(1)}px) scale(0.92) rotate(4deg)`,
           opacity: 1,
           offset: 0.55,
         },
         { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${endScale}) rotate(0deg)`, opacity: 1 },
       ],
-      { duration, easing: 'cubic-bezier(0.22, 0.64, 0.25, 1)', fill: 'both' }
+      { duration: opts.duration || CARD_FLIGHT_MS, easing: 'cubic-bezier(0.22, 0.64, 0.25, 1)', fill: 'both' }
     );
     return { ghost, animation };
   }
@@ -2183,7 +2159,6 @@
   async function runResolutionAnimation(anim) {
     if (prefersReducedMotion()) {
       playBookLandSfx(anim);
-      root.querySelector('.companion')?.classList.add(anim.blueKnocked ? 'celebrate' : 'nod');
       if (anim.blueKnocked) playSfx('success', { combo: anim.combo });
       if (anim.blueKnocked && !anim.win) showToast(comboNoticeText(anim.combo));
       await wait(180);
@@ -2366,7 +2341,6 @@
       if (targetGhost) targetGhost.remove();
 
       playBookLandSfx(anim);
-      root.querySelector('.companion')?.classList.add(anim.blueKnocked ? 'celebrate' : 'nod');
 
       if (isCover) {
         // 覆盖：碎裂后直接顶上新技能，落位更重、更强。
