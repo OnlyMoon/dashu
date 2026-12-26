@@ -8,11 +8,13 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const port = Number(process.argv[2] || process.env.PORT || 9876);
 const host = process.env.HOST || '0.0.0.0';
 const root = path.resolve(__dirname, '..');
 const allowedPort = Number.isInteger(port) && port >= 9600 && port <= 9999;
+const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.json', '.svg', '.md', '.txt']);
 if (!allowedPort) {
   console.error('端口必须在 9600-9999 之间');
   process.exit(1);
@@ -26,6 +28,7 @@ const MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
@@ -71,15 +74,41 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
     const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': stat.size,
+      'Cache-Control': 'no-cache',
+      'ETag': etag,
+      'Vary': 'Accept-Encoding',
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'no-store',
     };
+    const ifNoneMatch = req.headers['if-none-match'];
+    if (ifNoneMatch && ifNoneMatch.split(',').some((tag) => tag.trim() === etag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+
+    const acceptsGzip = /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
+    let body = null;
+    if (acceptsGzip && COMPRESSIBLE.has(ext)) {
+      try {
+        body = zlib.gzipSync(fs.readFileSync(filePath), { level: 9 });
+        headers['Content-Encoding'] = 'gzip';
+        headers['Content-Length'] = body.length;
+      } catch (err) {
+        body = null;
+      }
+    }
+    if (!body) headers['Content-Length'] = stat.size;
+
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();
+      return;
+    }
+    if (body) {
+      res.end(body);
       return;
     }
     fs.createReadStream(filePath)

@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640">
+  <defs>
+    <linearGradient id="bodyGrad" x1="0.18" y1="0.08" x2="0.86" y2="0.96">
+      <stop offset="0" stop-color="#6AC9DA"/>
+      <stop offset="0.34" stop-color="#2F97B4"/>
+      <stop offset="0.72" stop-color="#196A86"/>
+      <stop offset="1" stop-color="#0E4055"/>
+    </linearGradient>
+    <linearGradient id="paperGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FFF7E2"/>
+      <stop offset="0.58" stop-color="#F5DFB8"/>
+      <stop offset="1" stop-color="#D4AF7B"/>
+    </linearGradient>
+    <linearGradient id="jadeGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C4F8E6"/>
+      <stop offset="0.45" stop-color="#53D3B4"/>
+      <stop offset="1" stop-color="#137A66"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF3B4"/>
+      <stop offset="0.5" stop-color="#FFD45C"/>
+      <stop offset="1" stop-color="#B57821"/>
+    </linearGradient>
+    <linearGradient id="redGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF876E"/>
+      <stop offset="0.48" stop-color="#D84A36"/>
+      <stop offset="1" stop-color="#8C2119"/>
+    </linearGradient>
+    <linearGradient id="hoofGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7667C3"/>
+      <stop offset="1" stop-color="#352A6C"/>
+    </linearGradient>
+    <radialGradient id="eyeWhite" cx="50%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F2E2BF"/>
+    </radialGradient>
+    <radialGradient id="irisGrad" cx="42%" cy="32%" r="76%">
+      <stop offset="0" stop-color="#FFF0A2"/>
+      <stop offset="0.5" stop-color="#F4B63E"/>
+      <stop offset="1" stop-color="#A76418"/>
+    </radialGradient>
+
+    <g id="horn">
+      <path d="M250 132 C215 128 179 116 147 95 C129 83 114 67 105 49 C123 49 141 57 156 68 C189 89 223 104 250 111 Z"
+            fill="url(#jadeGrad)" stroke="#132A35" stroke-width="8"/>
+      <path d="M131 62 C145 62 158 70 167 83" fill="none" stroke="#FFF0AE" stroke-width="7"/>
+      <path d="M162 50 C176 54 189 64 197 77" fill="none" stroke="#FFF0AE" stroke-width="6"/>
+      <path d="M201 78 C213 84 222 94 228 106" fill="none" stroke="#FFF0AE" stroke-width="6"/>
+      <path d="M224 104 Q234 96 242 108" fill="none" stroke="#167C68" stroke-width="5" opacity="0.8"/>
+    </g>
+
+    <g id="ear">
+      <ellipse cx="145" cy="190" rx="52" ry="71" transform="rotate(-27 145 190)"
+               fill="url(#bodyGrad)" stroke="#132A35" stroke-width="8"/>
+      <ellipse cx="148" cy="192" rx="25" ry="42" transform="rotate(-27 148 192)" fill="url(#paperGrad)"/>
+      <path d="M138 175 Q152 190 141 207" fill="none" stroke="#B98A53" stroke-width="3" opacity="0.6"/>
+    </g>
+
+    <g id="eye">
+      <ellipse cx="0" cy="0" rx="40" ry="47" fill="url(#eyeWhite)" stroke="#132A35" stroke-width="7"/>
+      <ellipse cx="0" cy="4" rx="27" ry="35" fill="url(#irisGrad)" stroke="#8B5418" stroke-width="3"/>
+      <ellipse cx="0" cy="8" rx="15" ry="24" fill="#0E1F29"/>
+      <circle cx="-10" cy="-8" r="7.5" fill="#FFFFFF"/>
+      <circle cx="9" cy="17" r="4" fill="#FFF2BF" opacity="0.9"/>
+    </g>
+  </defs>
+
+  <title>书灵兽</title>
+  <desc>《改书 Blast》原创神兽造型：Q版、墨蓝毛色、纸白脸腹、青玉角、朱砂额宝、金铃与魔兽要诀。</desc>
+
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground shadow -->
+    <ellipse cx="320" cy="588" rx="175" ry="28" fill="#0B1F28" opacity="0.28"/>
+
+    <!-- tail -->
+    <g transform="translate(-22 8)">
+    <path d="M452 497 C505 530 574 514 598 466 C612 438 600 414 574 411"
+          fill="none" stroke="#132A35" stroke-width="60"/>
+    <path d="M452 497 C505 530 574 514 598 466 C612 438 600 414 574 411"
+          fill="none" stroke="#1C6A86" stroke-width="45"/>
+    <path d="M574 396 C600 384 622 389 636 405 C623 412 612 421 605 434 C592 429 580 420 570 409 Z"
+          fill="url(#paperGrad)" stroke="#132A35" stroke-width="7"/>
+    <path d="M581 401 Q597 393 613 396" fill="none" stroke="#C0925B" stroke-width="4" opacity="0.8"/>
+    <path d="M579 423 Q589 437 603 443" fill="none" stroke="#C0925B" stroke-width="4" opacity="0.75"/>
+    <rect x="555" y="395" width="20" height="46" rx="9" transform="rotate(38 565 418)"
+          fill="url(#goldGrad)" stroke="#8A5618" stroke-width="5"/>
+    </g>
+
+    <!-- horns and ears behind head -->
+    <use href="#horn"/>
+    <use href="#horn" transform="translate(640 0) scale(-1 1)"/>
+    <use href="#ear"/>
+    <use href="#ear" transform="translate(640 0) scale(-1 1)"/>
+
+    <!-- body -->
+    <path d="M320 276 C412 276 472 342 472 421 C472 500 410 552 320 552 C230 552 168 500 168 421 C168 342 228 276 320 276 Z"
+          fill="url(#bodyGrad)" stroke="#132A35" stroke-width="9"/>
+    <ellipse cx="236" cy="352" rx="62" ry="36" transform="rotate(-28 236 352)" fill="#B6F2F7" opacity="0.16"/>
+
+    <!-- feet -->
+    <g>
+      <ellipse cx="252" cy="546" rx="48" ry="35" fill="url(#bodyGrad)" stroke="#132A35" stroke-width="8"/>
+      <path d="M207 557 Q252 591 297 557 Q288 583 252 585 Q216 583 207 557 Z" fill="url(#hoofGrad)" stroke="#132A35" stroke-width="7"/>
+      <path d="M214 545 Q252 536 290 545" fill="none" stroke="#FFE08A" stroke-width="7"/>
+    </g>
+    <g>
+      <ellipse cx="388" cy="546" rx="48" ry="35" fill="url(#bodyGrad)" stroke="#132A35" stroke-width="8"/>
+      <path d="M343 557 Q388 591 433 557 Q424 583 388 585 Q352 583 343 557 Z" fill="url(#hoofGrad)" stroke="#132A35" stroke-width="7"/>
+      <path d="M350 545 Q388 536 426 545" fill="none" stroke="#FFE08A" stroke-width="7"/>
+    </g>
+
+    <!-- belly -->
+    <ellipse cx="320" cy="482" rx="97" ry="67" fill="url(#paperGrad)" stroke="#B58550" stroke-width="5"/>
+
+    <!-- body gold cloud marks -->
+    <path d="M185 440 Q204 425 219 441 Q233 426 248 441" fill="none" stroke="#FFD86C" stroke-width="7" opacity="0.9"/>
+    <path d="M392 441 Q407 426 421 441 Q436 425 455 440" fill="none" stroke="#FFD86C" stroke-width="7" opacity="0.9"/>
+
+    <!-- left arm hugging book -->
+    <path d="M205 402 C186 431 172 463 171 495" fill="none" stroke="#132A35" stroke-width="62"/>
+    <path d="M205 402 C186 431 172 463 171 495" fill="none" stroke="#227894" stroke-width="46"/>
+    <circle cx="171" cy="495" r="32" fill="url(#bodyGrad)" stroke="#132A35" stroke-width="8"/>
+    <path d="M158 483 Q171 476 184 483" fill="none" stroke="#FFE08A" stroke-width="5" opacity="0.9"/>
+
+    <!-- right arm waving -->
+    <path d="M434 404 C460 396 486 380 506 356" fill="none" stroke="#132A35" stroke-width="62"/>
+    <path d="M434 404 C460 396 486 380 506 356" fill="none" stroke="#227894" stroke-width="46"/>
+    <path d="M474 379 C480 370 488 363 497 359" fill="none" stroke="#132A35" stroke-width="28"/>
+    <path d="M474 379 C480 370 488 363 497 359" fill="none" stroke="#FFD45C" stroke-width="16"/>
+    <circle cx="506" cy="354" r="32" fill="url(#bodyGrad)" stroke="#132A35" stroke-width="8"/>
+    <circle cx="497" cy="347" r="9" fill="url(#paperGrad)" opacity="0.95"/>
+    <circle cx="511" cy="346" r="9" fill="url(#paperGrad)" opacity="0.95"/>
+    <circle cx="519" cy="360" r="8" fill="url(#paperGrad)" opacity="0.95"/>
+
+    <!-- book held by left arm -->
+    <g transform="rotate(-14 190 455)">
+      <rect x="139" y="390" width="106" height="136" rx="12" fill="url(#redGrad)" stroke="#132A35" stroke-width="8"/>
+      <rect x="139" y="390" width="18" height="136" rx="9" fill="#8C2119" stroke="#132A35" stroke-width="5"/>
+      <rect x="246" y="400" width="14" height="116" rx="6" fill="url(#paperGrad)" stroke="#132A35" stroke-width="4"/>
+      <rect x="158" y="404" width="78" height="106" rx="8" fill="none" stroke="#FFE08A" stroke-width="4" opacity="0.9"/>
+      <path d="M196 430 Q218 424 232 442 Q245 428 266 437" fill="none" stroke="#FFD86C" stroke-width="6"/>
+      <path d="M184 456 Q205 447 220 462 Q236 448 258 462" fill="none" stroke="#FFD86C" stroke-width="5" opacity="0.85"/>
+      <rect x="205" y="505" width="22" height="42" rx="4" fill="#FFD45C" stroke="#8A5618" stroke-width="4"/>
+    </g>
+    <!-- fingertips over book -->
+    <circle cx="159" cy="474" r="16" fill="url(#paperGrad)" stroke="#132A35" stroke-width="6"/>
+    <circle cx="174" cy="490" r="14" fill="url(#paperGrad)" stroke="#132A35" stroke-width="6"/>
+
+    <!-- head -->
+    <ellipse cx="320" cy="225" rx="175" ry="155" fill="url(#bodyGrad)" stroke="#132A35" stroke-width="9"/>
+    <ellipse cx="250" cy="137" rx="80" ry="52" transform="rotate(-24 250 137)" fill="#C5F4F7" opacity="0.16"/>
+
+    <!-- white muzzle -->
+    <ellipse cx="320" cy="308" rx="136" ry="70" fill="url(#paperGrad)" stroke="#B58550" stroke-width="5"/>
+
+    <!-- cheeks -->
+    <ellipse cx="203" cy="306" rx="29" ry="18" fill="#FF9A8D" opacity="0.55"/>
+    <ellipse cx="437" cy="306" rx="29" ry="18" fill="#FF9A8D" opacity="0.55"/>
+
+    <!-- eyes -->
+    <use href="#eye" transform="translate(235 188)"/>
+    <use href="#eye" transform="translate(405 188)"/>
+
+    <!-- gold brows -->
+
+    <!-- forehead ornament -->
+    <path d="M244 139 Q259 108 291 124 Q280 147 252 158 Z" fill="url(#goldGrad)" stroke="#8A5618" stroke-width="5"/>
+    <path d="M396 139 Q381 108 349 124 Q360 147 388 158 Z" fill="url(#goldGrad)" stroke="#8A5618" stroke-width="5"/>
+    <ellipse cx="320" cy="111" rx="21" ry="26" fill="url(#redGrad)" stroke="#FFE08A" stroke-width="6"/>
+    <ellipse cx="313" cy="103" rx="6" ry="8" fill="#FFD1C2" opacity="0.85"/>
+
+    <!-- nose and mouth -->
+    <path d="M304 282 Q320 272 336 282 Q330 298 320 298 Q310 298 304 282 Z" fill="#1B2D37"/>
+    <path d="M290 318 Q305 333 320 318 Q335 333 350 318" fill="none" stroke="#1B2D37" stroke-width="7"/>
+    <path d="M300 320 Q320 345 340 320 Q320 330 300 320 Z" fill="#9B2D26" opacity="0.9"/>
+
+    <!-- collar and bell -->
+    <path d="M219 392 Q320 430 421 392" fill="none" stroke="#132A35" stroke-width="20"/>
+    <path d="M219 392 Q320 430 421 392" fill="none" stroke="#D84A36" stroke-width="12"/>
+    <circle cx="320" cy="412" r="27" fill="url(#goldGrad)" stroke="#132A35" stroke-width="7"/>
+    <path d="M300 414 Q320 426 340 414" fill="none" stroke="#8A5618" stroke-width="5"/>
+    <circle cx="320" cy="427" r="6" fill="#8A5618"/>
+
+    <!-- little gold sparkles -->
+    <path d="M88 200 L96 180 L104 200 L124 208 L104 216 L96 236 L88 216 L68 208 Z" fill="#FFE38E" opacity="0.9"/>
+    <path d="M545 250 L550 236 L555 250 L569 255 L555 260 L550 274 L545 260 L531 255 Z" fill="#FFE38E" opacity="0.8"/>
+  </g>
+</svg>

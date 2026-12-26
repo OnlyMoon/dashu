@@ -24,6 +24,9 @@
  * - coreHigh: 初始高级红格数量；挑战默认 4，经典可在对象项中配置（默认 0）；
  * - forceBlue: 经典关卡对象项可选；为 true 时每次打书必定顶掉蓝格（不触发冲突跳位）。
  *   若 4 红 + 特殊数会填满全部格子，挑战会自动减少红底，至少保留 1 个蓝格。
+ * - attackType: 本关高级兽决流派，physical / spell / alternate（默认 alternate）。
+ *   alternate 按关卡序号奇偶交替：奇数关物理流、偶数关法术流；
+ *   经典对象项或挑战大关配置可写 physical / spell 强制整段关卡使用同一流派。
  */
 (function (root) {
   'use strict';
@@ -31,6 +34,7 @@
   const GRID = { cols: 4, rows: 4, capacity: 16 };
   const LIMITS = { maxSkills: 16, maxSpecials: 3, minBlue: 1, classicMaxSkills: 10 };
   const DEFAULT_CORE_HIGH = 4;
+  const ATTACK_TYPES = ['physical', 'spell'];
 
   // 10 小关的特殊技能线性曲线，可复制/修改到任意大关。
   const SPECIALS_LINEAR_10 = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3];
@@ -66,6 +70,14 @@
 
   function fail(message) {
     throw new Error(`[StageConfig] ${message}`);
+  }
+
+  function resolveAttackType(raw, index) {
+    if (raw === undefined || raw === null || raw === 'alternate') {
+      return index % 2 === 1 ? 'physical' : 'spell';
+    }
+    if (ATTACK_TYPES.includes(raw)) return raw;
+    fail(`第 ${index} 关 attackType=${raw} 无效（physical / spell / alternate）`);
   }
 
   function normalizeSpecials(raw) {
@@ -104,6 +116,7 @@
         specials: 0,
         coreHigh: rawCoreHigh,
         forceBlue: isObject && item.forceBlue === true,
+        attackType: resolveAttackType(isObject ? item.attackType : undefined, i + 1),
       };
     });
     if (!classic.length) fail('经典关卡不能为空');
@@ -145,6 +158,7 @@
           n,
           specials,
           coreHigh,
+          attackType: resolveAttackType(chapterCfg && chapterCfg.attackType, index),
         };
         index += 1;
         challenge.push(stage);

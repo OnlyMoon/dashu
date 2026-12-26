@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#082E43"/>
+      <stop offset="0.28" stop-color="#0F506B"/>
+      <stop offset="0.56" stop-color="#2D8A9C"/>
+      <stop offset="0.78" stop-color="#7FCFC2"/>
+      <stop offset="1" stop-color="#F4D38E"/>
+    </linearGradient>
+    <linearGradient id="farMountain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3E8F96"/>
+      <stop offset="1" stop-color="#22626C"/>
+    </linearGradient>
+    <linearGradient id="midMountain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B747D"/>
+      <stop offset="1" stop-color="#164C57"/>
+    </linearGradient>
+    <linearGradient id="nearMountain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A5863"/>
+      <stop offset="1" stop-color="#0B3540"/>
+    </linearGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4FFFA" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#F4FFFA" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#F4FFFA" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cloudGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#D1F0E9" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="roofGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B5A66"/>
+      <stop offset="1" stop-color="#0A3038"/>
+    </linearGradient>
+    <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8A3825"/>
+      <stop offset="1" stop-color="#3B180F"/>
+    </linearGradient>
+    <radialGradient id="lanternGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFE8A4" stop-opacity="0.85"/>
+      <stop offset="0.35" stop-color="#FF9F5A" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#FF9F5A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFF3C2" stop-opacity="0.8"/>
+      <stop offset="0.35" stop-color="#FFE29B" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#FFE29B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="windowGlow" cx="50%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#FFF1A8"/>
+      <stop offset="1" stop-color="#D89035"/>
+    </radialGradient>
+    <linearGradient id="bottomFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#06141D" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#06141D" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#06141D" stop-opacity="0.86"/>
+    </linearGradient>
+
+    <g id="cloud">
+      <path d="M-84 18 C-110 18 -124 2 -118 -14 C-112 -32 -90 -40 -74 -32 C-66 -61 -32 -76 -8 -60 C10 -84 48 -88 70 -62 C98 -72 128 -52 124 -26 C144 -22 154 -4 144 12 C136 26 116 30 96 22 L-74 24 C-78 22 -80 20 -84 18 Z"
+            fill="url(#cloudGrad)" stroke="#F8F0CE" stroke-opacity="0.55" stroke-width="3"/>
+      <path d="M-48 6 Q-30 -10 -12 4 Q6 -12 26 4 Q44 -8 62 4" fill="none" stroke="#8AD8CD" stroke-opacity="0.55" stroke-width="4"/>
+    </g>
+
+    <g id="page">
+      <rect x="-26" y="-34" width="52" height="68" rx="4" fill="#FFF6DC" stroke="#CFA25A" stroke-width="3"/>
+      <path d="M-14 -16 H14 M-14 -2 H14 M-14 12 H4" fill="none" stroke="#D8A858" stroke-width="3" opacity="0.85"/>
+    </g>
+
+    <g id="lantern">
+      <circle cx="0" cy="12" r="38" fill="url(#lanternGlow)"/>
+      <path d="M0 -18 L0 -38" stroke="#6A3C1A" stroke-width="3"/>
+      <rect x="-9" y="-18" width="18" height="7" rx="3" fill="#E8BE66"/>
+      <ellipse cx="0" cy="8" rx="22" ry="26" fill="#D84532" stroke="#7A1E16" stroke-width="3"/>
+      <path d="M-14 -8 Q0 -18 14 -8 M-17 4 Q0 -6 17 4 M-15 17 Q0 7 15 17" fill="none" stroke="#F7B06A" stroke-width="2" opacity="0.65"/>
+      <rect x="-8" y="30" width="16" height="7" rx="3" fill="#E8BE66"/>
+      <path d="M0 37 L-4 55 L0 50 L4 55 Z" fill="#D84532"/>
+    </g>
+
+    <g id="pagodaRoof">
+      <path d="M-180 0 C-144 -36 -74 -58 0 -58 C74 -58 144 -36 180 0 C136 8 86 12 0 12 C-86 12 -136 8 -180 0 Z"
+            fill="url(#roofGrad)" stroke="#D8B36A" stroke-width="4"/>
+      <path d="M-112 -24 Q0 -48 112 -24" fill="none" stroke="#7ACFC4" stroke-width="3" opacity="0.6"/>
+      <path d="M-180 0 C-196 -14 -202 -28 -196 -40" fill="none" stroke="#D8B36A" stroke-width="4"/>
+      <path d="M180 0 C196 -14 202 -28 196 -40" fill="none" stroke="#D8B36A" stroke-width="4"/>
+    </g>
+
+    <g id="window">
+      <rect x="-14" y="-21" width="28" height="42" rx="3" fill="url(#windowGlow)" stroke="#5C2E14" stroke-width="3"/>
+      <path d="M0 -21 V21 M-14 -6 H14" stroke="#6C3A18" stroke-width="3" opacity="0.8"/>
+    </g>
+  </defs>
+
+  <title>三界书斋 · 场景方向</title>
+  <desc>《改书 Blast》v2 风格提案：2.5D 明亮三界书斋场景示意，含远山、云雾、书阁、灯笼与浮空书页。</desc>
+
+  <rect width="1600" height="900" fill="url(#sky)"/>
+
+  <!-- distant sun glow -->
+  <circle cx="1190" cy="256" r="330" fill="url(#sunGlow)"/>
+  <circle cx="1190" cy="256" r="118" fill="#FFF0BE" opacity="0.88"/>
+  <circle cx="1190" cy="256" r="102" fill="#FFE6A0" opacity="0.65"/>
+
+  <!-- far mountains -->
+  <path d="M0 590 C90 550 150 520 220 538 C280 552 330 510 390 480 C450 450 520 470 575 512 C640 558 700 515 760 495 C825 474 890 505 950 530 C1010 555 1070 520 1130 485 C1190 450 1260 448 1320 480 C1390 516 1450 500 1510 470 C1545 452 1580 455 1600 470 L1600 900 L0 900 Z"
+        fill="url(#farMountain)" opacity="0.9"/>
+  <!-- mid mountains -->
+  <path d="M0 660 C80 626 130 610 200 625 C265 640 320 602 380 585 C440 568 510 610 570 640 C630 670 690 642 750 620 C810 598 870 623 930 650 C990 677 1050 650 1110 625 C1170 600 1230 600 1290 624 C1350 648 1420 640 1480 615 C1530 594 1570 598 1600 610 L1600 900 L0 900 Z"
+        fill="url(#midMountain)" opacity="0.95"/>
+  <!-- near mountains / shore -->
+  <path d="M0 760 C80 720 160 708 240 722 C320 736 380 712 450 690 C520 668 580 700 650 730 C720 760 790 742 860 720 C930 698 1000 715 1070 740 C1140 765 1210 750 1280 725 C1350 700 1420 704 1480 726 C1530 744 1570 748 1600 744 L1600 900 L0 900 Z"
+        fill="url(#nearMountain)"/>
+  <rect x="0" y="610" width="1600" height="150" fill="url(#mist)"/>
+  <rect x="0" y="700" width="1600" height="140" fill="url(#mist)" opacity="0.7"/>
+
+  <!-- pagoda -->
+  <g transform="translate(1140 690) scale(1.15)">
+    <!-- base bodies -->
+    <rect x="-88" y="-76" width="176" height="76" fill="url(#wallGrad)" stroke="#3F1B10" stroke-width="4"/>
+    <use href="#window" transform="translate(-48 -38)"/>
+    <use href="#window" transform="translate(0 -38)"/>
+    <use href="#window" transform="translate(48 -38)"/>
+    <use href="#pagodaRoof" transform="translate(0 -78)"/>
+    <rect x="-68" y="-142" width="136" height="62" fill="url(#wallGrad)" stroke="#3F1B10" stroke-width="4"/>
+    <use href="#window" transform="translate(-30 -112) scale(0.8)"/>
+    <use href="#window" transform="translate(30 -112) scale(0.8)"/>
+    <use href="#pagodaRoof" transform="translate(0 -142) scale(0.85)"/>
+    <rect x="-48" y="-204" width="96" height="60" fill="url(#wallGrad)" stroke="#3F1B10" stroke-width="4"/>
+    <use href="#window" transform="translate(0 -176) scale(0.7)"/>
+    <use href="#pagodaRoof" transform="translate(0 -204) scale(0.68)"/>
+    <rect x="-30" y="-260" width="60" height="55" fill="url(#wallGrad)" stroke="#3F1B10" stroke-width="4"/>
+    <use href="#pagodaRoof" transform="translate(0 -260) scale(0.5)"/>
+    <path d="M0 -300 L0 -366" stroke="#D8B36A" stroke-width="6"/>
+    <circle cx="0" cy="-374" r="10" fill="#FFD86A" stroke="#9A6A28" stroke-width="3"/>
+    <!-- lanterns under lower eaves -->
+    <use href="#lantern" transform="translate(-150 -62) scale(0.55)"/>
+    <use href="#lantern" transform="translate(150 -62) scale(0.55)"/>
+    <use href="#lantern" transform="translate(-100 -150) scale(0.42)"/>
+    <use href="#lantern" transform="translate(100 -150) scale(0.42)"/>
+  </g>
+
+  <!-- clouds -->
+  <use href="#cloud" transform="translate(220 230) scale(1.25)" opacity="0.55"/>
+  <use href="#cloud" transform="translate(700 150) scale(0.85)" opacity="0.42"/>
+  <use href="#cloud" transform="translate(1350 360) scale(0.9)" opacity="0.48"/>
+  <use href="#cloud" transform="translate(880 560) scale(1.15)" opacity="0.38"/>
+  <use href="#cloud" transform="translate(420 690) scale(0.8)" opacity="0.28"/>
+  <use href="#cloud" transform="translate(1520 650) scale(1.05)" opacity="0.34"/>
+
+  <!-- floating pages -->
+  <use href="#page" transform="translate(336 404) rotate(-16) scale(1.1)" opacity="0.88"/>
+  <use href="#page" transform="translate(642 310) rotate(15) scale(0.82)" opacity="0.78"/>
+  <use href="#page" transform="translate(1372 518) rotate(19) scale(0.95)" opacity="0.82"/>
+  <use href="#page" transform="translate(1010 402) rotate(-8) scale(0.7)" opacity="0.7"/>
+
+  <!-- sparkles -->
+  <g fill="#FFF1AE">
+    <path d="M330 194 L337 178 L344 194 L360 201 L344 208 L337 224 L330 208 L314 201 Z" opacity="0.8"/>
+    <path d="M1460 208 L1466 194 L1472 208 L1486 214 L1472 220 L1466 234 L1460 220 L1446 214 Z" opacity="0.7"/>
+    <path d="M820 250 L825 238 L830 250 L842 255 L830 260 L825 272 L820 260 L808 255 Z" opacity="0.6"/>
+    <circle cx="520" cy="284" r="4" opacity="0.8"/>
+    <circle cx="1270" cy="436" r="3.5" opacity="0.75"/>
+    <circle cx="912" cy="470" r="3" opacity="0.65"/>
+  </g>
+
+  <!-- foreground dark fade -->
+  <rect x="0" y="560" width="1600" height="340" fill="url(#bottomFade)"/>
+</svg>

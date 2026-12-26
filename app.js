@@ -12,8 +12,27 @@
   const CONFLICTS = window.GAME_SKILL_CONFLICTS;
   const STAGE_DATA = window.GAME_STAGE_DATA;
   const STAGE_DATA_ERROR = window.GAME_STAGE_ERROR;
+  const RUN_SAVE = window.RunSave || null;
+  const SFX = window.GameSfx || null;
+  const loadingScreen = document.getElementById('loading-screen');
+  let loadingScreenHidden = false;
+
+  function hideLoadingScreen(immediate) {
+    if (!loadingScreen || loadingScreenHidden) return;
+    loadingScreenHidden = true;
+    if (!loadingScreen.isConnected) return;
+    if (immediate) {
+      loadingScreen.remove();
+      return;
+    }
+    loadingScreen.classList.add('done');
+    window.setTimeout(() => {
+      if (loadingScreen.isConnected) loadingScreen.remove();
+    }, 360);
+  }
 
   function fatal(message) {
+    hideLoadingScreen(true);
     root.innerHTML = `
       <div class="screen" style="justify-content:center">
         <section class="modal-panel" style="margin:auto;width:100%">
@@ -28,8 +47,8 @@
     return String(value).replace(/[&<>"']/g, (ch) => ESC_MAP[ch]);
   }
 
-  if (!DATA || !Array.isArray(DATA.skills) || !ORDER || !RULES || !Array.isArray(CONFLICTS) || !window.RuleEngine) {
-    fatal('技能数据或规则模块没有加载成功，请刷新页面重试。');
+  if (!DATA || !Array.isArray(DATA.skills) || !ORDER || !RULES || !Array.isArray(CONFLICTS) || !window.RuleEngine || !RUN_SAVE) {
+    fatal('技能数据、规则或存档模块没有加载成功，请刷新页面重试。');
     return;
   }
   if (!STAGE_DATA || !Array.isArray(STAGE_DATA.challenge) || !Array.isArray(STAGE_DATA.classic) || !Array.isArray(STAGE_DATA.challengeChapters)) {
@@ -52,6 +71,7 @@
     }
   })();
   if (!engine) return;
+  if (!SFX) console.warn('音效模块没有加载，游戏将以静音运行。');
 
   // 经典指定关卡（forceBlue）用的“必定顶蓝”引擎：无冲突跳位，用固定随机数指向蓝格。
   let forcedBlueRngValue = 0.5;
@@ -71,6 +91,25 @@
   })();
 
   const SKILLS = new Map(DATA.skills.map((s) => [s.name, s]));
+  const ICON_ATLAS = DATA.iconAtlas;
+
+  if (ICON_ATLAS) {
+    const iconAtlasStyle = document.documentElement.style;
+    iconAtlasStyle.setProperty('--skill-atlas-image', `url("${ICON_ATLAS.url}")`);
+    iconAtlasStyle.setProperty('--skill-atlas-size-x', `${(ICON_ATLAS.width / ICON_ATLAS.tile) * 100}%`);
+    iconAtlasStyle.setProperty('--skill-atlas-size-y', `${(ICON_ATLAS.height / ICON_ATLAS.tile) * 100}%`);
+  }
+
+  function atlasIconHtml(iconIndex, className) {
+    if (!ICON_ATLAS || !Number.isInteger(iconIndex)) return '';
+    const col = iconIndex % ICON_ATLAS.columns;
+    const row = Math.floor(iconIndex / ICON_ATLAS.columns);
+    const x = ICON_ATLAS.padding + col * (ICON_ATLAS.tile + ICON_ATLAS.gap);
+    const y = ICON_ATLAS.padding + row * (ICON_ATLAS.tile + ICON_ATLAS.gap);
+    const positionX = ((x * 100) / (ICON_ATLAS.width - ICON_ATLAS.tile)).toFixed(4);
+    const positionY = ((y * 100) / (ICON_ATLAS.height - ICON_ATLAS.tile)).toFixed(4);
+    return `<span class="${className} atlas-icon" style="background-position:${positionX}% ${positionY}%" aria-hidden="true"></span>`;
+  }
   const STORAGE_KEY = 'gaishu-blast:v1';
   const CHALLENGE_STAGES = STAGE_DATA.challenge;
   const CLASSIC_STAGES = STAGE_DATA.classic;
@@ -91,6 +130,9 @@
   const VISIBLE_SLOTS = Number(RULES.visibleSlots) || Number(STAGE_DATA.grid && STAGE_DATA.grid.capacity) || 16;
   const MAX_SPECIALS = Number(STAGE_DATA.limits && STAGE_DATA.limits.maxSpecials) || 3;
   const CYCLE_WINDOW = Number(RULES.cycleWindow) || 3;
+
+  // 本局战报界面暂时隐藏：战报数据、存档与对局逻辑继续保留，后续恢复显示时改回 true。
+  const SHOW_BATTLE_LOG = false;
 
   const PRIMARY_LABELS = {
     cover: '覆盖',
@@ -137,170 +179,21 @@
     chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
   };
 
-  function petPortraitSvg() {
+  function petPortraitHtml() {
     return `
-      <svg class="pet-portrait" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-        <defs>
-          <radialGradient id="pet-bg" cx="50%" cy="34%" r="72%">
-            <stop offset="0%" stop-color="#2f6e65"/>
-            <stop offset="54%" stop-color="#143442"/>
-            <stop offset="100%" stop-color="#07131d"/>
-          </radialGradient>
-          <linearGradient id="pet-face" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fff0bb"/>
-            <stop offset="48%" stop-color="#f4ba52"/>
-            <stop offset="100%" stop-color="#9e4c1d"/>
-          </linearGradient>
-          <linearGradient id="pet-horn" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#d6f7e6"/>
-            <stop offset="100%" stop-color="#2d7d70"/>
-          </linearGradient>
-        </defs>
-        <circle cx="60" cy="60" r="56" fill="url(#pet-bg)" stroke="#d4a553" stroke-width="2.4"/>
-        <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,226,166,.16)" stroke-width="1"/>
-        <path d="M33 51L18 19l27 15z" fill="url(#pet-horn)" stroke="#dcae5c" stroke-width="2"/>
-        <path d="M87 51l15-32-27 15z" fill="url(#pet-horn)" stroke="#dcae5c" stroke-width="2"/>
-        <path d="M29 50Q60 34 91 50l-7 29Q75 98 60 104 45 98 36 79z" fill="url(#pet-face)" stroke="#5b2a12" stroke-width="3"/>
-        <path d="M60 43l7 11-7 11-7-11z" fill="#b43327" stroke="#ffe5a8" stroke-width="1.3"/>
-        <path d="M40 66q7-6 14 0-7 5-14 0z" fill="#20110a"/>
-        <path d="M80 66q-7-6-14 0 7 5 14 0z" fill="#20110a"/>
-        <circle cx="47" cy="66" r="2" fill="#ffe9aa"/>
-        <circle cx="73" cy="66" r="2" fill="#ffe9aa"/>
-        <path d="M54 78q6 4 12 0-3 9-6 10-3-1-6-10z" fill="#742319"/>
-        <path d="M48 91q12 8 24 0" fill="none" stroke="#5b2a12" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M29 78q-11 7-12 18M91 78q11 7 12 18" fill="none" stroke="#d9ae60" stroke-width="2" stroke-linecap="round" opacity=".65"/>
-        <path d="M22 37q9 5 14 2M98 37q-9 5-14 2" fill="none" stroke="#78d4b7" stroke-width="1.7" stroke-linecap="round" opacity=".65"/>
-      </svg>`;
+      <picture class="pet-portrait" aria-hidden="true">
+        <source type="image/webp" srcset="assets/beasts/shuling-portrait.webp">
+        <img src="assets/beasts/shuling-portrait.png" alt="" draggable="false" decoding="async" width="320" height="320">
+      </picture>`;
   }
 
-  // 胜利界面的神兽：沿用打书台上灵宠的金面、青角、赤宝，补上鬃焰、光翼与兽身，
-  // 让它一眼就能认出是“刚才被打书的那只”。
-  function divineBeastSvg() {
-    const goldAngles = [-158, -122, -86, -50, -16, 20, 54, 90, 126, 160];
-    const jadeAngles = [-140, -104, -68, -32, 2, 38, 72, 108, 144];
-    const goldMane = goldAngles.map((angle, i) => {
-      const flip = i % 2 ? 1 : -1;
-      const top = i % 3 === 0 ? 4 : 12;
-      const delay = (-(i * 0.21)).toFixed(2);
-      return `<g transform="rotate(${angle} 180 122)"><path class="beast-mane-petal mane-gold" style="animation-delay:${delay}s" d="M180 ${top} C${197 + flip * 3} ${top + 28} ${201 - flip * 2} ${top + 62} 180 ${top + 92} C${159 + flip * 2} ${top + 62} ${163 - flip * 3} ${top + 28} 180 ${top} Z" fill="url(#beastManeGold)" stroke="#8b3f17" stroke-width="1.7" stroke-linejoin="round"/></g>`;
-    }).join('');
-    const jadeMane = jadeAngles.map((angle, i) => {
-      const flip = i % 2 ? 2 : -2;
-      const delay = (-(i * 0.19)).toFixed(2);
-      return `<g transform="rotate(${angle} 180 122)"><path class="beast-mane-petal mane-jade" style="animation-delay:${delay}s" d="M180 34 C${190 - flip} 52 ${193 + flip} 76 180 97 C${167 + flip} 76 ${170 - flip} 52 180 34 Z" fill="url(#beastManeJade)" opacity=".92"/></g>`;
-    }).join('');
-    const wingMarkup = `
-      <path d="M140 166 C113 153 80 135 23 92 C58 102 84 111 106 120 C82 94 55 57 42 22 C77 51 105 82 126 110 C112 80 104 50 105 22 C126 55 141 96 149 134 Z" fill="url(#beastWing)" opacity=".9" stroke="#ffdf99" stroke-width="1.4" stroke-linejoin="round"/>
-      <path d="M132 151 C108 136 82 115 59 88 C84 102 104 113 122 125 C113 104 107 84 108 63 C122 88 134 114 139 144 Z" fill="url(#beastWingJade)" opacity=".72"/>
-      <path d="M45 28 C75 57 98 85 118 113" fill="none" stroke="#fff1c4" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>
-      <path d="M63 62 C88 84 105 104 119 123" fill="none" stroke="#ffe5a6" stroke-width="1" stroke-linecap="round" opacity=".42"/>`;
-    const pawMarkup = `
-      <path d="M110 224 C90 223 73 236 70 253 C67 271 82 283 102 281 C121 279 132 264 129 247 C127 233 121 225 110 224 Z" fill="url(#beastBody)" stroke="#59280f" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M83 264 C84 271 85 276 88 281 M97 271 C98 278 99 282 101 286 M112 266 C114 273 115 278 114 283" fill="none" stroke="#ffe7b2" stroke-width="2.3" stroke-linecap="round"/>`;
+  // 胜利界面的神兽：即梦纯文生图产物（art/20261217-172116-fd09bf）。
+  function divineBeastHtml() {
     return `
-      <svg class="beast-svg" viewBox="0 0 360 300" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="beastManeGold" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#fff5d4"/>
-            <stop offset="46%" stop-color="#ffc85f"/>
-            <stop offset="100%" stop-color="#b6541d"/>
-          </linearGradient>
-          <linearGradient id="beastManeJade" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ecfff8"/>
-            <stop offset="45%" stop-color="#6fd9b9"/>
-            <stop offset="100%" stop-color="#1c6b70"/>
-          </linearGradient>
-          <linearGradient id="beastWing" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fff3c9"/>
-            <stop offset="48%" stop-color="#ffc968"/>
-            <stop offset="100%" stop-color="#4fb39d"/>
-          </linearGradient>
-          <linearGradient id="beastWingJade" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#e4fff6"/>
-            <stop offset="55%" stop-color="#58c8ab"/>
-            <stop offset="100%" stop-color="#17636d"/>
-          </linearGradient>
-          <linearGradient id="beastBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ffe6a4"/>
-            <stop offset="52%" stop-color="#e5a03e"/>
-            <stop offset="100%" stop-color="#8c3c1a"/>
-          </linearGradient>
-          <linearGradient id="beastChest" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#fff0c0"/>
-            <stop offset="55%" stop-color="#f3ba5d"/>
-            <stop offset="100%" stop-color="#c16a2a"/>
-          </linearGradient>
-          <linearGradient id="beastHorn" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#d9f9ea"/>
-            <stop offset="56%" stop-color="#54ba9e"/>
-            <stop offset="100%" stop-color="#1b5f67"/>
-          </linearGradient>
-          <linearGradient id="beastFace" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fff1bf"/>
-            <stop offset="48%" stop-color="#f4ba52"/>
-            <stop offset="100%" stop-color="#9e4c1d"/>
-          </linearGradient>
-          <radialGradient id="beastOrb" cx="38%" cy="30%" r="75%">
-            <stop offset="0%" stop-color="#fffdf0"/>
-            <stop offset="36%" stop-color="#ffd06b"/>
-            <stop offset="74%" stop-color="#e56233"/>
-            <stop offset="100%" stop-color="#7a1519"/>
-          </radialGradient>
-          <radialGradient id="beastOrbHalo" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#ffd27a" stop-opacity=".55"/>
-            <stop offset="60%" stop-color="#ffb347" stop-opacity=".14"/>
-            <stop offset="100%" stop-color="#ffb347" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <g class="beast-wings">
-          <g class="beast-wing wing-left">${wingMarkup}</g>
-          <g transform="translate(360 0) scale(-1 1)">
-            <g class="beast-wing wing-right">${wingMarkup}</g>
-          </g>
-        </g>
-        <g class="beast-mane">${goldMane}${jadeMane}</g>
-        <g class="beast-body">
-          <path d="M118 158 C91 178 80 214 87 252 C94 280 132 294 180 296 C228 294 266 280 273 252 C280 214 269 178 242 158 Z" fill="url(#beastBody)" stroke="#59280f" stroke-width="3" stroke-linejoin="round"/>
-          <path d="M180 184 C205 196 226 224 235 261 C219 279 200 287 180 289 C160 287 141 279 125 261 C134 224 155 196 180 184 Z" fill="url(#beastChest)" opacity=".95"/>
-          <path d="M148 182 C156 200 163 217 164 233 M212 182 C204 200 197 217 196 233" fill="none" stroke="#bd6b25" stroke-width="2" stroke-linecap="round" opacity=".55"/>
-          <g class="beast-paw paw-left">${pawMarkup}</g>
-          <g transform="translate(360 0) scale(-1 1)"><g class="beast-paw paw-right">${pawMarkup}</g></g>
-          <g class="beast-orb-group">
-            <circle cx="180" cy="246" r="44" fill="url(#beastOrbHalo)"/>
-            <circle class="beast-orb-ring" cx="180" cy="246" r="33" fill="none" stroke="rgba(255,220,145,.72)" stroke-width="1.8" stroke-dasharray="3 6"/>
-            <circle class="beast-orb-core" cx="180" cy="246" r="25" fill="url(#beastOrb)" stroke="#ffe4a4" stroke-width="2.4"/>
-            <path d="M180 230 L191 246 L180 262 L169 246 Z" fill="#a61f24" stroke="#ffe1a0" stroke-width="1.5"/>
-            <circle cx="173" cy="238" r="5" fill="#fff4cb" opacity=".8"/>
-          </g>
-        </g>
-        <g class="beast-head">
-          <g transform="translate(66 -6) scale(1.9)">
-            <path d="M33 51L18 19l27 15z" fill="url(#beastHorn)" stroke="#dcae5c" stroke-width="2"/>
-            <path d="M87 51l15-32-27 15z" fill="url(#beastHorn)" stroke="#dcae5c" stroke-width="2"/>
-            <path d="M26 44L22 29M38 47L31 35M95 46L98 30M83 47L90 36" fill="none" stroke="#f2fff8" stroke-width="1.2" stroke-linecap="round" opacity=".5"/>
-            <path d="M32 62 C21 66 13 75 8 89 C18 87 27 84 34 76 Z" fill="url(#beastFace)" stroke="#5b2a12" stroke-width="1.7" stroke-linejoin="round"/>
-            <path d="M88 62 C99 66 107 75 112 89 C102 87 93 84 86 76 Z" fill="url(#beastFace)" stroke="#5b2a12" stroke-width="1.7" stroke-linejoin="round"/>
-            <path d="M29 50Q60 34 91 50l-7 29Q75 98 60 104 45 98 36 79z" fill="url(#beastFace)" stroke="#5b2a12" stroke-width="3"/>
-            <path d="M40 53 Q60 42 80 53" fill="none" stroke="#fff9df" stroke-width="1.4" stroke-linecap="round" opacity=".5"/>
-            <path class="beast-gem-glow" d="M60 34l14 20-14 20-14-20z" fill="#ffd65e" opacity=".2"/>
-            <path class="beast-gem" d="M60 43l7 11-7 11-7-11z" fill="#b43327" stroke="#ffe5a8" stroke-width="1.3"/>
-            <ellipse class="beast-eye-glow" cx="47" cy="66" rx="10" ry="6" fill="#ffe187" opacity=".32"/>
-            <ellipse class="beast-eye-glow" cx="73" cy="66" rx="10" ry="6" fill="#ffe187" opacity=".32"/>
-            <path d="M40 66q7-6 14 0-7 5-14 0z" fill="#20110a"/>
-            <path d="M80 66q-7-6-14 0 7 5 14 0z" fill="#20110a"/>
-            <circle cx="47" cy="66" r="2" fill="#ffe9aa"/>
-            <circle cx="73" cy="66" r="2" fill="#ffe9aa"/>
-            <path d="M54 78q6 4 12 0-3 9-6 10-3-1-6-10z" fill="#742319"/>
-            <path d="M48 91q12 8 24 0" fill="none" stroke="#5b2a12" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M29 78q-11 7-12 18M91 78q11 7 12 18" fill="none" stroke="#d9ae60" stroke-width="2" stroke-linecap="round" opacity=".65"/>
-            <path d="M22 37q9 5 14 2M98 37q-9 5-14 2" fill="none" stroke="#78d4b7" stroke-width="1.7" stroke-linecap="round" opacity=".65"/>
-          </g>
-        </g>
-        <g class="beast-whiskers" fill="none" stroke="url(#beastManeJade)" stroke-width="3" stroke-linecap="round" opacity=".72">
-          <path d="M108 149 C81 153 60 168 46 196 C39 210 40 219 50 227"/>
-          <path d="M252 149 C279 153 300 168 314 196 C321 210 320 219 310 227"/>
-        </g>
-      </svg>`;
+      <picture class="beast-pic" aria-hidden="true">
+        <source type="image/webp" srcset="assets/beasts/shuling-awakened.webp">
+        <img class="beast-img" src="assets/beasts/shuling-awakened.png" alt="" draggable="false" decoding="async" width="550" height="721">
+      </picture>`;
   }
 
   function victoryHeroMotesHtml() {
@@ -339,11 +232,12 @@
   }
 
   function logoHtml() {
-    const letters = ['B', 'L', 'A', 'S', 'T'];
     return `
       <div class="home-logo-wrap">
-        <div class="logo-tiles" aria-hidden="true">${letters.map((letter) => `<span>${letter}</span>`).join('')}</div>
-        <h1 class="logo-plaque" aria-label="改书 Blast"><span class="logo-main" aria-hidden="true">改书</span></h1>
+        <h1 class="logo-plaque" aria-label="改书 Blast">
+          <span class="logo-main" aria-hidden="true">改书</span>
+          <span class="logo-seal" aria-hidden="true">BLAST</span>
+        </h1>
         <p class="logo-sub">点击兽决 · 全红成书</p>
       </div>`;
   }
@@ -354,7 +248,7 @@
       userType: 'new',
       classic: { unlocked: 1, clears: {} },
       challenge: { unlocked: 1, clears: {} },
-      settings: {},
+      settings: { sound: true },
       meta: {},
     };
   }
@@ -435,7 +329,10 @@
       }
     }
 
-    if (raw.settings && typeof raw.settings === 'object') next.settings = raw.settings;
+    if (raw.settings && typeof raw.settings === 'object') {
+      next.settings = Object.assign({}, next.settings, raw.settings);
+      next.settings.sound = raw.settings.sound !== false;
+    }
     if (raw.meta && typeof raw.meta === 'object') next.meta = raw.meta;
     return next;
   }
@@ -472,6 +369,61 @@
 
   function saveProgress() {
     writeProgress(state.progress);
+  }
+
+  // 未完成的本局单独保存：直接关闭 / 刷新页面后可直接回到关卡并还原打书进度。
+  function writeRunSave() {
+    if (!RUN_SAVE || state.screen !== 'game' || !state.mode || !state.stage) return;
+    try {
+      if (!window.localStorage) return;
+      const payload = RUN_SAVE.serialize({
+        mode: state.mode,
+        stageIndex: state.stage.index,
+        attackType: state.attackType,
+        pet: state.pet,
+        cards: state.cards,
+        usedBooks: state.usedBooks,
+        combo: state.combo,
+        history: state.history,
+        specialNames: state.specialNames,
+        savedAt: Date.now(),
+      });
+      window.localStorage.setItem(RUN_SAVE.KEY, JSON.stringify(payload));
+    } catch (err) {
+      // 浏览器禁用存储或配额不足时，本局仍可玩，只是不能续玩。
+    }
+  }
+
+  function clearRunSave() {
+    if (!RUN_SAVE) return;
+    try {
+      if (window.localStorage) window.localStorage.removeItem(RUN_SAVE.KEY);
+    } catch (err) {
+      // 忽略存储异常。
+    }
+  }
+
+  function loadRunSave() {
+    if (!RUN_SAVE) return null;
+    try {
+      const rawText = window.localStorage ? window.localStorage.getItem(RUN_SAVE.KEY) : null;
+      if (!rawText) return null;
+      const raw = JSON.parse(rawText);
+      const run = RUN_SAVE.normalize(raw, {
+        skills: SKILLS,
+        engine,
+        getStage,
+        rules: RULES,
+      });
+      if (!run) {
+        clearRunSave();
+        return null;
+      }
+      return run;
+    } catch (err) {
+      clearRunSave();
+      return null;
+    }
   }
 
   function getModeStages(mode) {
@@ -561,6 +513,33 @@
     return (RULES.tierLabels && RULES.tierLabels[tier]) || tier;
   }
 
+  function bookCategoryLabel(category) {
+    return (category && RULES.bookCategoryLabels && RULES.bookCategoryLabels[category]) || '';
+  }
+
+  function attackTypeLabel(type) {
+    const category = bookCategoryLabel(type);
+    return category ? `${category}流` : '';
+  }
+
+  function supportTypeKey(types) {
+    const list = Array.isArray(types) ? types : [];
+    const physical = list.includes('physical');
+    const spell = list.includes('spell');
+    if (physical && spell) return 'both';
+    if (physical) return 'physical';
+    if (spell) return 'spell';
+    return '';
+  }
+
+  function supportTypeLabel(types) {
+    const key = supportTypeKey(types);
+    if (key === 'both') return '物理·法术双型';
+    if (key === 'physical') return '物理型';
+    if (key === 'spell') return '法术型';
+    return '';
+  }
+
   function qualityOf(tier) {
     return tier === 'high' || tier === 'sp' ? 'red' : 'blue';
   }
@@ -594,6 +573,7 @@
     chapter: null,
     stageIndex: null,
     stage: null,
+    attackType: null,
     pet: [],
     cards: [],
     usedBooks: 0,
@@ -605,6 +585,22 @@
     pendingAnimation: null,
     progress: loadProgress(),
   };
+
+  function isSoundEnabled() {
+    const settings = state.progress && state.progress.settings;
+    return !settings || settings.sound !== false;
+  }
+
+  function playSfx(name, options) {
+    if (!SFX || !isSoundEnabled()) return;
+    SFX.play(name, options);
+  }
+
+  function unlockAudio() {
+    if (SFX) SFX.unlock();
+  }
+
+  if (SFX) SFX.setEnabled(isSoundEnabled());
 
   let toastTimer = 0;
 
@@ -639,6 +635,9 @@
     <div class="rules-content">
       <h3>一轮怎么玩</h3>
       <p>每轮固定刷出 <strong>三张红书（高级兽决）</strong>：三张互不重复，也不会出现灵宠已有的技能。点击其中一张即立即打入灵宠，另外两张作废，然后进入下一轮。</p>
+      <p><strong>兽决分类与流派</strong>：高级兽决按功能分为<strong>物理</strong>、<strong>法术</strong>、<strong>辅助</strong>三类。每局只启用一种攻击流派（关卡数据默认奇数关物理流、偶数关法术流）；物理书与法术书不会在同一局出现。每轮三张手牌至少两张为本局攻击类型、最多一张辅助兽决；攻击书不足时由辅助书补位。<strong>辅助型别</strong>：辅助再分物理型、法术型、双型；物理局只出物理型 / 双型辅助，法术局只出法术型 / 双型辅助。书卡辅助标签用颜色区分：橙=物理型、蓝=法术型、金=双型。</p>
+      <p><strong>主书优先</strong>：物理主书为高级连击 / 高级必杀 / 高级偷袭 / 高级夜战 / 高级吸血；法术主书为高级魔之心 / 高级法术暴击 / 高级法术连击 / 高级法术波动。主书可用时优先进入手牌（书卡名字旁有“主”标记）；主书用尽后才轮到非主书攻击书与辅助书。</p>
+      <p><strong>同类型表</strong>：同类型表里的互斥组，组内兽决同时只能出现一本。当前组为<strong>四系群法</strong>：地狱烈火 / 奔雷咒 / 水漫金山 / 泰山压顶；灵宠已有其中一本时其余三本不再出书，同一轮手牌也最多一本。后续可继续增加同类型组。</p>
       <p>兽决无限、没有失败条件；本局用书越少，成绩越好。</p>
 
       <h3>技能格与模式</h3>
@@ -646,7 +645,7 @@
       <ul>
         <li><strong>经典模式</strong>：${CLASSIC_STAGE_COUNT} 关（技能数 ${CLASSIC_FIRST_N}-${CLASSIC_LAST_N}）；${CLASSIC_OPENING_NOTE ? `${CLASSIC_OPENING_NOTE}，其余关卡全蓝起手` : '每关全蓝起手'}；目标全红；无特殊技能。</li>
         <li><strong>挑战模式</strong>：${CHALLENGE_CHAPTER_COUNT} 大关 · ${CHALLENGE_STAGE_COUNT} 小关；大关技能数从 ${CHALLENGE_FIRST_N} 到 ${CHALLENGE_LAST_N}，每大关内的特殊技能数量线性递增到 ${MAX_SPECIALS} 个。</li>
-        <li><strong>挑战开局</strong>：默认 4 个高级红格 + 本关特殊技能（计红）+ 其余蓝格；改到 N 格全红即通关。若 4 红 + 特殊技能会占满全部格子，会自动减少红底，至少保留 1 个蓝格。</li>
+        <li><strong>挑战开局</strong>：默认 4 个高级红格（物理流：高级必杀 / 高级连击 / 高级偷袭 / 高级吸血；法术流：高级法术暴击 / 高级法术波动 / 高级魔之心 / 高级法术连击）+ 本关特殊技能（计红）+ 其余蓝格；改到 N 格全红即通关。若 4 红 + 特殊技能会占满全部格子，会自动减少红底，至少保留 1 个蓝格。</li>
         <li><strong>完美通关</strong>：挑战全红时，本关开局的<strong>全部特殊技能</strong>仍在灵宠身上，才算完美通关。任意特殊技能被红书顶掉后仍可继续并全红通关，但本局不计完美通关。</li>
       </ul>
 
@@ -663,13 +662,14 @@
       <h3>本版说明</h3>
       <ul>
         <li>每轮手牌只有三张高级兽决；特殊技能不会进入手牌，只作为挑战开局的保留目标。</li>
-        <li>关卡数据在 <strong>config/stages.js</strong> 中配置：可改大关数、小关数、每关技能数、特殊技能数量与红底数量。当前共 ${CHALLENGE_CHAPTER_COUNT} 大关、${CHALLENGE_STAGE_COUNT} 小关。</li>
+        <li>物理 / 法术流派只约束高级兽决手牌与挑战红底核心；挑战特殊技能、经典蓝格起手不参与流派锁定。</li>
+        <li>关卡数据在 <strong>config/stages.js</strong> 中配置：可改大关数、小关数、每关技能数、特殊技能数量、红底数量与 attackType（physical / spell / alternate）。当前共 ${CHALLENGE_CHAPTER_COUNT} 大关、${CHALLENGE_STAGE_COUNT} 小关。</li>
         <li>4×4 共 16 格，最多 16 个技能，所有技能都直接显示，不再有隐藏页。</li>
         <li>本版不做认证 / 天赋技能保护，也不做内丹、其他、进阶等页签。</li>
         <li>规则依据玩家社区讨论整理，<strong>不是网易官方内部公式</strong>；顺序表、冲突表与概率都是本作可调配置。</li>
         <li>技能图标与技能说明来自 cbg 目录；本作是非官方同人小游戏。</li>
       </ul>
-      <div class="rule-note">提示：要退出本局，点左上角返回。</div>
+      <div class="rule-note">提示：要退出本局，点左上角返回；主动返回后本局不保留。直接关闭或刷新页面会恢复到当前关卡，并还原灵宠技能、待用红书、用书数与战报。</div>
     </div>`;
 
   function renderModal() {
@@ -688,38 +688,46 @@
       panel = `
         <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
           <button type="button" class="icon-btn modal-close" data-action="close-modal" aria-label="关闭玩法说明">${ICONS.close}</button>
-          <h2 class="modal-title" id="modal-title">玩法说明</h2>
-          ${RULES_CONTENT}
-          <div class="modal-actions">
-            <button type="button" class="btn primary" data-action="close-modal" data-autofocus>知道了</button>
+          <div class="modal-body">
+            <h2 class="modal-title" id="modal-title">玩法说明</h2>
+            ${RULES_CONTENT}
+            <div class="modal-actions">
+              <button type="button" class="btn primary" data-action="close-modal" data-autofocus>知道了</button>
+            </div>
           </div>
         </section>`;
     } else if (modal.type === 'settings') {
       const inGame = state.screen === 'game';
+      const soundOn = isSoundEnabled();
       panel = `
         <section class="modal-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
           <button type="button" class="icon-btn modal-close" data-action="close-modal" aria-label="关闭设置">${ICONS.close}</button>
-          <h2 class="modal-title" id="modal-title">设置</h2>
-          <p class="modal-lead">${inGame ? `当前：${esc(modeLabel())}。可以继续打书，也可以重新开始本局。` : '进度、最佳用书与完美记录保存在本机浏览器中。'}</p>
-          <div class="settings-list">
-            <button type="button" class="btn primary block" data-action="close-modal" data-autofocus>${inGame ? '继续打书' : '关闭'}</button>
-            <button type="button" class="btn ghost block" data-action="open-rules">玩法说明</button>
-            ${inGame ? `
-            <button type="button" class="btn gold block" data-action="settings-restart">重新开始本局</button>
-            <button type="button" class="btn ghost block" data-action="settings-leave">${state.mode === 'challenge' ? '返回挑战选关' : '返回主页'}</button>
-            ` : ''}
-            <button type="button" class="btn danger block" data-action="settings-clear-data">清除本地数据</button>
+          <div class="modal-body">
+            <h2 class="modal-title" id="modal-title">设置</h2>
+            <p class="modal-lead">${inGame ? `当前：${esc(modeLabel())}。可以继续打书，也可以重新开始本局；直接关闭或刷新页面会自动恢复到当前关卡并还原本局进度。` : '进度、最佳用书、完美记录与未完成的本局都会自动保存在本机浏览器中。'}</p>
+            <div class="settings-list">
+              <button type="button" class="btn primary block" data-action="close-modal" data-autofocus>${inGame ? '继续打书' : '关闭'}</button>
+              <button type="button" class="btn ghost block" data-action="open-rules">玩法说明</button>
+              <button type="button" class="btn ghost block" data-action="toggle-sound" aria-pressed="${soundOn ? 'true' : 'false'}">音效：${soundOn ? '开' : '关'}</button>
+              ${inGame ? `
+              <button type="button" class="btn gold block" data-action="settings-restart">重新开始本局</button>
+              <button type="button" class="btn ghost block" data-action="settings-leave">${state.mode === 'challenge' ? '返回挑战选关' : '返回主页'}</button>
+              ` : ''}
+              <button type="button" class="btn danger block" data-action="settings-clear-data">清除本地数据</button>
+            </div>
           </div>
         </section>`;
     } else if (modal.type === 'confirm') {
       panel = `
         <section class="modal-panel confirm-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
           <button type="button" class="icon-btn modal-close" data-action="close-modal" aria-label="取消">${ICONS.close}</button>
-          <h2 class="modal-title" id="modal-title">${esc(modal.title)}</h2>
-          <p class="confirm-message">${esc(modal.message)}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn ghost" data-action="close-modal" data-autofocus>取消</button>
-            <button type="button" class="btn ${modal.danger ? 'danger' : 'primary'}" data-action="confirm-primary">${esc(modal.confirmLabel || '确定')}</button>
+          <div class="modal-body">
+            <h2 class="modal-title" id="modal-title">${esc(modal.title)}</h2>
+            <p class="confirm-message">${esc(modal.message)}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn ghost" data-action="close-modal" data-autofocus>取消</button>
+              <button type="button" class="btn ${modal.danger ? 'danger' : 'primary'}" data-action="confirm-primary">${esc(modal.confirmLabel || '确定')}</button>
+            </div>
           </div>
         </section>`;
     } else if (modal.type === 'victory') {
@@ -759,8 +767,6 @@
         }
       }
       const showNext = Boolean(nextStage);
-      const againLabel = isClassic ? '再干一局' : '再来一次';
-      const returnLabel = isClassic ? '返回主页' : '返回选关';
       const preservedNames = Array.isArray(modal.preservedSpecialNames) ? modal.preservedSpecialNames : [];
       const lostNames = Array.isArray(modal.lostSpecialNames) ? modal.lostSpecialNames : [];
       let perfectNote = '';
@@ -788,13 +794,14 @@
 
       panel = `
         <section class="modal-panel victory-panel victory-scene" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <div class="modal-body">
           <div class="victory-hero" aria-hidden="true">
             <div class="hero-aurora"></div>
             <div class="hero-rays"></div>
             <div class="hero-halo"></div>
             <div class="hero-motes">${victoryHeroMotesHtml()}</div>
             <div class="beast-wrap">
-              <div class="beast-float">${divineBeastSvg()}</div>
+            <div class="beast-float">${divineBeastHtml()}</div>
             </div>
             <div class="beast-ribbon">
               <span class="ribbon-kicker">本局神兽</span>
@@ -815,11 +822,10 @@
               <div class="win-stat"><span>最佳用书</span><strong>${modal.bestBooks}<small>本</small></strong></div>
             </div>
             ${badges.length ? `<div class="win-badges">${badges.join('')}</div>` : ''}
-            <div class="modal-actions">
-              ${showNext ? `<button type="button" class="btn primary" data-action="victory-next" data-autofocus>下一关</button>` : ''}
-              <button type="button" class="btn ${showNext ? 'ghost' : 'primary'}" data-action="victory-again" ${showNext ? '' : 'data-autofocus'}>${againLabel}</button>
-              <button type="button" class="btn ghost" data-action="victory-return">${returnLabel}</button>
-            </div>
+            ${showNext ? `<div class="modal-actions">
+              <button type="button" class="btn primary" data-action="victory-next" data-autofocus>下一关</button>
+            </div>` : ''}
+          </div>
           </div>
         </section>`;
     }
@@ -862,7 +868,7 @@
     if (state.screen !== 'game' || state.busy) return;
     openConfirm({
       title: '离开本局？',
-      message: '本局灵宠、技能顺序和用书进度不会保留。',
+      message: '离开后本局灵宠、技能顺序和用书进度不会保留；直接关闭或刷新页面则能自动恢复。',
       confirmLabel: '离开',
       onConfirm: 'leave',
     });
@@ -881,7 +887,7 @@
   function requestClearLocalDataConfirm() {
     openConfirm({
       title: '清除本地数据？',
-      message: '将删除本机保存的经典 / 挑战进度、最佳用书、完美记录与设置，并以新用户身份直接进入经典第 1 关，清除后无法恢复。',
+      message: '将删除本机保存的经典 / 挑战进度、最佳用书、完美记录、设置与未完成的本局，并以新用户身份直接进入经典第 1 关，清除后无法恢复。',
       confirmLabel: '清除',
       onConfirm: 'clear-data',
       danger: true,
@@ -894,13 +900,36 @@
     } catch (err) {
       console.error(err);
     }
+    clearRunSave();
     state.progress = defaultProgress();
     writeProgress(state.progress);
+    if (SFX) SFX.setEnabled(isSoundEnabled());
     if (!autoEnterClassicIfNeeded()) {
       goHome();
       showToast('本地数据已清除');
     } else {
       showToast('本地数据已清除，进入经典第 1 关');
+    }
+  }
+
+  function toggleSound(button) {
+    const next = !isSoundEnabled();
+    if (next) {
+      state.progress.settings = Object.assign({}, state.progress.settings, { sound: true });
+      saveProgress();
+      if (SFX) SFX.setEnabled(true);
+      playSfx('toggleOn');
+    } else {
+      playSfx('click');
+      state.progress.settings = Object.assign({}, state.progress.settings, { sound: false });
+      saveProgress();
+      if (SFX) SFX.setEnabled(false);
+    }
+    if (button) {
+      button.textContent = next ? '音效：开' : '音效：关';
+      button.setAttribute('aria-pressed', next ? 'true' : 'false');
+    } else if (state.modal && state.modal.type === 'settings') {
+      renderModal();
     }
   }
 
@@ -921,6 +950,7 @@
 
   function resetRunState() {
     state.pet = [];
+    state.attackType = null;
     state.cards = [];
     state.usedBooks = 0;
     state.busy = false;
@@ -928,6 +958,7 @@
     state.history = [];
     state.specialNames = [];
     state.pendingAnimation = null;
+    clearRunSave();
     clearTransientFx();
   }
 
@@ -945,13 +976,17 @@
     state.stageIndex = stage.index;
     state.stage = stage;
     state.chapter = mode === 'challenge' ? stage.chapter : null;
+    const attackType = stage.attackType === 'physical' || stage.attackType === 'spell'
+      ? stage.attackType
+      : (stage.index % 2 === 1 ? 'physical' : 'spell');
+    state.attackType = attackType;
     try {
       if (mode === 'classic') {
         state.pet = stage.coreHigh > 0
-          ? engine.createChallengePet(stage.n, { specialCount: 0, coreHigh: stage.coreHigh })
+          ? engine.createChallengePet(stage.n, { specialCount: 0, coreHigh: stage.coreHigh, attackType })
           : engine.createClassicPet(stage.n);
       } else {
-        state.pet = engine.createChallengePet(stage.n, { specialCount: stage.specials, coreHigh: stage.coreHigh });
+        state.pet = engine.createChallengePet(stage.n, { specialCount: stage.specials, coreHigh: stage.coreHigh, attackType });
       }
       state.specialNames = mode === 'challenge'
         ? state.pet.filter((entry) => entry.tier === 'sp').map((entry) => entry.name)
@@ -959,7 +994,8 @@
       if (mode === 'challenge' && state.specialNames.length !== stage.specials) {
         throw new Error(`expected ${stage.specials} special skills, got ${state.specialNames.length}`);
       }
-      state.cards = engine.drawRound(state.pet);
+      state.cards = engine.drawRound(state.pet, { attackType });
+      writeRunSave();
     } catch (err) {
       console.error(err);
       showToast('初始化灵宠失败，请刷新重试');
@@ -968,6 +1004,7 @@
       state.chapter = null;
       state.stageIndex = null;
       state.stage = null;
+      state.attackType = null;
     }
     renderApp();
     const freshScreen = root.querySelector('.screen');
@@ -982,6 +1019,49 @@
     const firstStage = CLASSIC_STAGES[0];
     if (!firstStage) return false;
     startStage('classic', firstStage.index);
+    return true;
+  }
+
+  function resumeRunSave() {
+    const run = loadRunSave();
+    if (!run) return false;
+    const stage = getStage(run.mode, run.stageIndex);
+    if (!stage) {
+      clearRunSave();
+      return false;
+    }
+    clearToast();
+    state.screen = 'game';
+    state.mode = run.mode;
+    state.stageIndex = stage.index;
+    state.stage = stage;
+    state.chapter = run.mode === 'challenge' ? stage.chapter : null;
+    state.attackType = run.attackType;
+    state.pet = run.pet;
+    state.cards = run.cards;
+    state.usedBooks = run.usedBooks;
+    state.combo = run.combo;
+    state.history = run.history;
+    state.specialNames = run.specialNames;
+    state.busy = false;
+    state.modal = null;
+    state.pendingAnimation = null;
+    renderApp();
+    const restoredScreen = root.querySelector('.screen');
+    if (restoredScreen) restoredScreen.scrollTop = 0;
+    document.body.classList.remove('modal-open');
+    if (run.won) {
+      // 全红后还没来得及弹出结算就被关闭：直接补结算，避免停留在没有手牌的全红盘面。
+      const result = recordVictory();
+      clearRunSave();
+      openModal(result);
+      return true;
+    }
+    window.setTimeout(() => {
+      if (state.screen === 'game' && state.mode === run.mode && state.stageIndex === run.stageIndex) {
+        showToast('已恢复上次未完成的本局');
+      }
+    }, 450);
     return true;
   }
 
@@ -1064,8 +1144,14 @@
       // 胜利后先锁住操作并播完整屏流光，流光的 Promise 结束后才弹出升级/胜利界面。
       state.busy = true;
       const result = recordVictory();
+      playSfx('victory', {
+        perfect: result.perfect,
+        final: !getStage(result.mode, result.stageIndex + 1),
+      });
       const revealVictory = () => {
         if (state.screen !== 'game' || state.mode !== result.mode || state.stageIndex !== result.stageIndex) return;
+        // 进入结算界面后视为本局结束，不再作为未完成的本局恢复。
+        clearRunSave();
         state.busy = false;
         openModal(result);
       };
@@ -1079,6 +1165,7 @@
     enableCards();
     if (anim.specialLostNow) {
       const lostLabel = formatSpecialNames(anim.lostSpecialNames || []);
+      playSfx('specialLost');
       showToast(`特殊技能${lostLabel || ''}已掉：仍可继续全红通关，但本局无法完美通关`);
     }
   }
@@ -1197,7 +1284,7 @@
     let nextCards = [];
     if (!win) {
       try {
-        nextCards = engine.drawRound(outcome.pet);
+        nextCards = engine.drawRound(outcome.pet, { attackType: state.attackType });
       } catch (err) {
         console.error(err);
         showToast('兽决刷新失败，请重试');
@@ -1211,6 +1298,8 @@
     state.history.push({ ...outcome.result, n });
     if (state.history.length > 60) state.history.shift();
     state.cards = win ? [] : nextCards;
+    // 先落盘再演出：即使此时关闭页面，重开也能还原到这次打书后的结果。
+    writeRunSave();
     state.busy = true;
 
     const anim = {
@@ -1262,22 +1351,17 @@
   }
 
   function renderHome() {
-    const challengeCleared = getClearedCount('challenge');
     const classicProgress = classicHomeLabel();
     return `
       <div class="screen home-screen">
         <button type="button" class="icon-btn home-settings" data-action="open-settings" aria-label="设置">${ICONS.gear}</button>
         ${logoHtml()}
         <div class="home-cta">
-          <div class="challenge-pill" role="status">
-            <span class="pill-seal" aria-hidden="true">兽</span>
-            <span>挑战进度 ${challengeCleared}/${CHALLENGE_STAGE_COUNT} 已通关</span>
-          </div>
-          <button type="button" class="mode-btn wood" data-action="home-classic">
+          <button type="button" class="mode-btn jade" data-action="home-classic">
             <span class="mode-title">经典模式</span>
             <span class="mode-sub">${esc(classicProgress)}</span>
           </button>
-          <button type="button" class="mode-btn jade" data-action="home-challenge">
+          <button type="button" class="mode-btn red" data-action="home-challenge">
             <span class="mode-title">挑战模式</span>
             <span class="mode-sub">${CHALLENGE_FIRST_N}-${CHALLENGE_LAST_N}技能 · ${CHALLENGE_STAGE_COUNT}关</span>
           </button>
@@ -1417,22 +1501,42 @@
     const quality = qualityOf(skill.tier);
     const sp = skill.tier === 'sp';
     const red = quality === 'red';
+    const badgeText = sp ? '超' : (red ? '红' : '蓝');
+    const slotLabel = sp ? '超级格' : (red ? '红格' : '蓝格');
     const name = esc(skill.name);
     return `
-      <div class="skill-cell filled quality-${quality}${sp ? ' sp' : ''}" role="img" data-name="${name}" data-index="${index}" data-quality="${quality}" data-sp="${sp ? '1' : '0'}" aria-label="${name}，${esc(tierLabel(skill.tier))}，${red ? '红格' : '蓝格'}">
-        <img src="${skill.icon}" alt="" draggable="false">
-        <span class="skill-badge">${red ? '红' : '蓝'}</span>
+      <div class="skill-cell filled quality-${quality}${sp ? ' sp' : ''}" role="img" data-name="${name}" data-index="${index}" data-quality="${quality}" data-sp="${sp ? '1' : '0'}" aria-label="${name}，${esc(tierLabel(skill.tier))}，${slotLabel}">
+        ${atlasIconHtml(skill.icon, 'skill-icon')}
+        <span class="skill-badge">${badgeText}</span>
         ${sp ? '<span class="skill-star" aria-hidden="true">★</span>' : ''}
       </div>`;
   }
 
   function cardHtml(card, index, disabled) {
     const group = card.group === 'high' ? 'high' : (card.group === 'sp' ? 'sp' : 'blue');
+    const isMain = card.main === true;
+    const category = card.category && RULES.bookCategoryLabels && RULES.bookCategoryLabels[card.category]
+      ? card.category
+      : null;
+    const supportKey = category === 'support' ? supportTypeKey(card.types) : '';
+    const supportText = category === 'support' ? supportTypeLabel(card.types) : '';
+    const categoryHtml = category
+      ? `<span class="book-category category-${category}${supportKey ? ` support-${supportKey}` : ''}">${esc(bookCategoryLabel(category))}</span>`
+      : '';
+    const categoryAria = category
+      ? (supportText ? `，${esc(supportText)}辅助` : `，${esc(bookCategoryLabel(category))}类`)
+      : '';
+    const titleText = [tierLabel(card.tier), category ? bookCategoryLabel(category) : '', supportText, isMain ? '主书' : '']
+      .filter(Boolean)
+      .join(' · ');
     return `
-      <button type="button" class="book-card group-${group}" data-action="play-card" data-index="${index}" ${disabled ? 'disabled' : ''} aria-label="使用${esc(card.name)}，${esc(tierLabel(card.tier))}">
-        <span class="book-tier">${esc(tierLabel(card.tier))}</span>
-        <span class="book-icon"><img src="${card.icon}" alt="" draggable="false"></span>
-        <span class="book-name">${esc(card.name)}</span>
+      <button type="button" class="book-card group-${group}${isMain ? ' main-book' : ''}" data-action="play-card" data-index="${index}" ${disabled ? 'disabled' : ''} title="${esc(titleText)}" aria-label="使用${esc(card.name)}，${esc(tierLabel(card.tier))}${categoryAria}${isMain ? '，主书' : ''}">
+        <span class="book-meta">
+          <span class="book-tier">${esc(tierLabel(card.tier))}</span>
+          ${categoryHtml}
+        </span>
+        <span class="book-icon">${atlasIconHtml(card.icon, 'skill-icon')}</span>
+        <span class="book-name">${esc(card.name)}${isMain ? '<span class="main-mark" aria-hidden="true">主</span>' : ''}</span>
       </button>`;
   }
 
@@ -1497,7 +1601,7 @@
       const skill = SKILLS.get(name);
       if (!skill) return '';
       const isLost = lost.includes(name);
-      return `<img class="special-goal-icon${isLost ? ' lost' : ''}" src="${skill.icon}" alt="" draggable="false">`;
+      return atlasIconHtml(skill.icon, `special-goal-icon${isLost ? ' lost' : ''}`);
     }).join('');
     const names = state.specialNames.map((name) => `「${name}」`).join('');
     const label = allPreserved
@@ -1546,12 +1650,16 @@
     const hasCurrentRound = state.cards.length > 0;
     const roundNo = state.usedBooks + 1;
     const roundPill = hasCurrentRound ? `第 ${roundNo} 轮` : '本局完成';
+    const attackTypeText = attackTypeLabel(state.attackType);
+    const attackTypeChip = attackTypeText
+      ? `<span class="round-type type-${state.attackType}">${esc(attackTypeText)}</span>`
+      : '';
     const roundHint = hasCurrentRound
       ? '点击一张红书立即打入'
       : (isClassic ? (n === 4 ? '四红达成' : '全红达成') : '全红改书成功');
 
     return `
-      <div class="screen game-screen">
+      <div class="screen game-screen${SHOW_BATTLE_LOG ? '' : ' battle-log-hidden'}">
         <header class="topbar game-top">
           <button type="button" class="icon-btn" data-action="game-back" aria-label="返回">${ICONS.back}</button>
           <div class="topbar-title">
@@ -1590,7 +1698,7 @@
 
         <section class="pet-panel" aria-label="灵宠打书台">
           <div class="pet-side">
-            ${petPortraitSvg()}
+            ${petPortraitHtml()}
             <span class="pet-name">灵宠</span>
             <span class="pet-count">${n} 技能</span>
           </div>
@@ -1605,10 +1713,11 @@
           </div>
         </section>
 
-        ${battleLogHtml()}
+        ${SHOW_BATTLE_LOG ? battleLogHtml() : ''}
 
         <div class="round-line">
           <span class="round-pill">${roundPill}</span>
+          ${attackTypeChip}
           <span class="round-hint">${roundHint}</span>
         </div>
 
@@ -1960,6 +2069,7 @@
     spawnFxSparks(cx, cy, fx.sparks || 10, palette, spread);
     spawnFxFlash(cx, cy);
     pulseSuccess(anim.combo);
+    playSfx('success', { combo: anim.combo });
 
     const panel = document.querySelector('.pet-panel');
     if (!panel) return;
@@ -2006,7 +2116,7 @@
     const opts = options || {};
     const ghost = document.createElement('div');
     ghost.className = `book-ghost group-${card.group === 'high' ? 'high' : (card.group === 'sp' ? 'sp' : 'blue')}${opts.cover ? ' cover' : ''}`;
-    ghost.innerHTML = `<img src="${card.icon}" alt="">`;
+    ghost.innerHTML = atlasIconHtml(card.icon, 'skill-icon');
     const size = 60;
     const startX = cardRect.left + cardRect.width / 2 - size / 2;
     const startY = cardRect.top + cardRect.height / 2 - size / 2;
@@ -2036,8 +2146,20 @@
     return { ghost, animation };
   }
 
+  // 打书落位音效：插入 / 覆盖 / 冲突跳位分别使用不同音色。
+  function playBookLandSfx(anim) {
+    if (!anim || !anim.result) return;
+    const primary = anim.result.primary;
+    if (primary === 'cover') playSfx('cover');
+    else if (primary === 'jump') playSfx('jump');
+    else playSfx('insert');
+    if (anim.result.cycle) playSfx('cycle', { delay: 0.18 });
+  }
+
   async function runResolutionAnimation(anim) {
     if (prefersReducedMotion()) {
+      playBookLandSfx(anim);
+      if (anim.blueKnocked) playSfx('success', { combo: anim.combo });
       if (anim.blueKnocked && !anim.win) showToast(comboNoticeText(anim.combo));
       await wait(180);
       finishResolution(anim);
@@ -2218,6 +2340,8 @@
 
       if (targetGhost) targetGhost.remove();
 
+      playBookLandSfx(anim);
+
       if (isCover) {
         // 覆盖：碎裂后直接顶上新技能，落位更重、更强。
         if (lostOld) playImpactFx(lostOld, { cover: true });
@@ -2266,6 +2390,14 @@
     if (!action) return;
 
     if (state.busy) return;
+    unlockAudio();
+
+    if (action === 'toggle-sound') {
+      toggleSound(el);
+      return;
+    }
+    if (action === 'play-card') playSfx('card');
+    else playSfx('click');
 
     switch (action) {
       case 'home-classic':
@@ -2340,23 +2472,125 @@
         startStage(mode, nextIndex);
         break;
       }
-      case 'victory-again': {
-        if (!state.modal || state.modal.type !== 'victory') break;
-        const mode = state.modal.mode;
-        startStage(mode, state.modal.stageIndex);
-        break;
-      }
-      case 'victory-return': {
-        if (!state.modal || state.modal.type !== 'victory') break;
-        const mode = state.modal.mode;
-        if (mode === 'classic') goHome();
-        else if (mode === 'challenge') goStageList('challenge', state.modal.chapter || state.chapter || 1);
-        else goHome();
-        break;
-      }
       default:
         break;
     }
+  }
+
+  /* ------------------------------ loading / preload ------------------------------ */
+
+  function supportsWebp() {
+    try {
+      const canvas = document.createElement('canvas');
+      return canvas.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function collectCssAssetUrls() {
+    const urls = new Set();
+    try {
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules;
+        try {
+          rules = sheet.cssRules;
+        } catch (err) {
+          continue;
+        }
+        if (!rules) continue;
+        for (const rule of Array.from(rules)) {
+          const text = rule && rule.cssText ? String(rule.cssText) : '';
+          if (text.indexOf('assets/') === -1) continue;
+          const pattern = /url\((["']?)([^"')]+)\1\)/g;
+          let match;
+          while ((match = pattern.exec(text))) {
+            const raw = match[2];
+            const at = raw.indexOf('assets/');
+            if (at !== -1) urls.add(raw.slice(at));
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('读取样式素材列表失败', err);
+    }
+    return urls;
+  }
+
+  function collectPreloadUrls() {
+    const urls = collectCssAssetUrls();
+    urls.add('assets/bg/sanjie-bookshop.webp');
+    const beastExt = supportsWebp() ? 'webp' : 'png';
+    urls.add(`assets/beasts/shuling-awakened.${beastExt}`);
+    urls.add(`assets/beasts/shuling-portrait.${beastExt}`);
+    if (ICON_ATLAS && ICON_ATLAS.url) urls.add(ICON_ATLAS.url);
+    return Array.from(urls);
+  }
+
+  function preloadImage(url) {
+    return new Promise((resolve) => {
+      const image = new Image();
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      image.onload = () => {
+        if (typeof image.decode === 'function') {
+          image.decode().then(done, done);
+        } else {
+          done();
+        }
+      };
+      image.onerror = done;
+      image.decoding = 'async';
+      image.src = url;
+    });
+  }
+
+  let preloadDone = 0;
+  let preloadTotal = 0;
+  let preloadFrame = 0;
+
+  function renderPreloadProgress(done, total) {
+    const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 100;
+    const bar = document.getElementById('loading-bar');
+    const label = document.getElementById('loading-percent');
+    const track = document.getElementById('loading-track');
+    if (bar) bar.style.width = `${percent}%`;
+    if (label) label.textContent = `${percent}%`;
+    if (track) track.setAttribute('aria-valuenow', String(percent));
+  }
+
+  function schedulePreloadProgress() {
+    if (preloadFrame) return;
+    preloadFrame = window.requestAnimationFrame(() => {
+      preloadFrame = 0;
+      renderPreloadProgress(preloadDone, preloadTotal);
+    });
+  }
+
+  function markPreloadDone() {
+    preloadDone += 1;
+    schedulePreloadProgress();
+  }
+
+  function preloadGameAssets() {
+    const urls = collectPreloadUrls();
+    const networkUrls = urls.filter((url) => !url.startsWith('data:'));
+    const iconUrls = urls.filter((url) => url.startsWith('data:'));
+    const hasIcons = iconUrls.length > 0;
+    preloadTotal = networkUrls.length + (hasIcons ? 1 : 0);
+    preloadDone = 0;
+    renderPreloadProgress(0, preloadTotal);
+    const tasks = [];
+    for (const url of networkUrls) tasks.push(preloadImage(url).then(markPreloadDone));
+    if (hasIcons) {
+      tasks.push(Promise.all(iconUrls.map((url) => preloadImage(url))).then(markPreloadDone));
+    }
+    if (!tasks.length) return Promise.resolve();
+    return Promise.race([Promise.all(tasks), wait(12000)]);
   }
 
   function onClick(event) {
@@ -2366,6 +2600,7 @@
     const overlay = target.closest('.modal-overlay');
     if (overlay && target === overlay) {
       if (state.modal && state.modal.dismissible) {
+        playSfx('click');
         closeModal();
       }
       return;
@@ -2384,14 +2619,33 @@
 
   function onKeyDown(event) {
     if (event.key === 'Escape' && state.modal && state.modal.dismissible) {
+      playSfx('click');
       closeModal();
     }
   }
 
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKeyDown);
-  if (!autoEnterClassicIfNeeded()) {
-    renderApp();
-    renderModal();
-  }
+  document.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+  document.addEventListener('keydown', unlockAudio, { capture: true });
+
+  const preloadStart = Promise.resolve()
+    .then(preloadGameAssets)
+    .catch((err) => {
+      console.warn('素材预加载失败，继续进入游戏', err);
+    });
+  Promise.all([preloadStart, wait(320)]).then(() => {
+    renderPreloadProgress(preloadTotal, preloadTotal);
+    try {
+      if (!resumeRunSave() && !autoEnterClassicIfNeeded()) {
+        renderApp();
+        renderModal();
+      }
+    } catch (err) {
+      console.error(err);
+      fatal(`启动失败：${err && err.message ? err.message : String(err)}`);
+    } finally {
+      hideLoadingScreen();
+    }
+  });
 })();

@@ -1,0 +1,289 @@
+{
+  "version": "v2-ui-elements-1",
+  "generated_at": "2026-12-17",
+  "sheet": {
+    "file": "ui-sheet.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "mode": "RGBA",
+    "background": "transparent",
+    "description": "一张含 16 个 UI 元件的透明大图；4 行，行内从左到右排列。"
+  },
+  "preview": "ui-sheet-preview.png",
+  "elements_dir": "elements",
+  "elements": [
+    {
+      "name": "button-primary-red",
+      "file": "elements/button-primary-red.png",
+      "row": 1,
+      "col": 1,
+      "label": "朱红金边主按钮（空白）",
+      "usage": "主操作按钮底，如「下一关」。中心留空叠文字。",
+      "size": [
+        528,
+        211
+      ],
+      "mode": "RGBA",
+      "size_bytes": 156593,
+      "text_in_image": false
+    },
+    {
+      "name": "button-secondary-jade",
+      "file": "elements/button-secondary-jade.png",
+      "row": 1,
+      "col": 2,
+      "label": "深青玉金边次按钮（空白）",
+      "usage": "次操作按钮底，如「再玩一次」。",
+      "size": [
+        486,
+        207
+      ],
+      "mode": "RGBA",
+      "size_bytes": 141477,
+      "text_in_image": false
+    },
+    {
+      "name": "button-gold",
+      "file": "elements/button-gold.png",
+      "row": 1,
+      "col": 3,
+      "label": "金色确认按钮（空白）",
+      "usage": "确认类按钮底，如「确定」。",
+      "size": [
+        479,
+        204
+      ],
+      "mode": "RGBA",
+      "size_bytes": 148303,
+      "text_in_image": false
+    },
+    {
+      "name": "button-dark",
+      "file": "elements/button-dark.png",
+      "row": 1,
+      "col": 4,
+      "label": "墨色金边按钮（空白）",
+      "usage": "取消 / 退出 / 返回类按钮底。",
+      "size": [
+        481,
+        205
+      ],
+      "mode": "RGBA",
+      "size_bytes": 130584,
+      "text_in_image": false
+    },
+    {
+      "name": "title-tab-red",
+      "file": "elements/title-tab-red.png",
+      "row": 2,
+      "col": 1,
+      "label": "朱红金边标题签（空白）",
+      "usage": "窗口标题签，叠标题文字。",
+      "size": [
+        534,
+        195
+      ],
+      "mode": "RGBA",
+      "size_bytes": 146870,
+      "text_in_image": false
+    },
+    {
+      "name": "window-panel",
+      "file": "elements/window-panel.png",
+      "row": 2,
+      "col": 2,
+      "label": "墨玉金边窗口面板（空）",
+      "usage": "窗口或面板底；内部为深青玉空面，可叠内容。",
+      "size": [
+        500,
+        409
+      ],
+      "mode": "RGBA",
+      "size_bytes": 242117,
+      "text_in_image": false
+    },
+    {
+      "name": "icon-button-round",
+      "file": "elements/icon-button-round.png",
+      "row": 2,
+      "col": 3,
+      "label": "圆形图标按钮底（空白）",
+      "usage": "齿轮 / 返回 / 关闭等图标按钮底。",
+      "size": [
+        358,
+        361
+      ],
+      "mode": "RGBA",
+      "size_bytes": 183193,
+      "text_in_image": false
+    },
+    {
+      "name": "progress-capsule",
+      "file": "elements/progress-capsule.png",
+      "row": 2,
+      "col": 4,
+      "label": "墨玉金边进度胶囊（空白）",
+      "usage": "进度、计数或数值胶囊底。",
+      "size": [
+        503,
+        216
+      ],
+      "mode": "RGBA",
+      "size_bytes": 154247,
+      "text_in_image": false
+    },
+    {
+      "name": "skill-cell-red",
+      "file": "elements/skill-cell-red.png",
+      "row": 3,
+      "col": 1,
+      "label": "朱红技能格底",
+      "usage": "高级技能格底。",
+      "size": [
+        384,
+        389
+      ],
+      "mode": "RGBA",
+      "size_bytes": 198218,
+      "text_in_image": false
+    },
+    {
+      "name": "skill-cell-blue",
+      "file": "elements/skill-cell-blue.png",
+      "row": 3,
+      "col": 2,
+      "label": "靛青技能格底",
+      "usage": "普通技能格底。",
+      "size": [
+        385,
+        389
+      ],
+      "mode": "RGBA",
+      "size_bytes": 181149,
+      "text_in_image": false
+    },
+    {
+      "name": "skill-cell-purple",
+      "file": "elements/skill-cell-purple.png",
+      "row": 3,
+      "col": 3,
+      "label": "灵紫技能格底",
+      "usage": "超级技能格底。",
+      "size": [
+        383,
+        389
+      ],
+      "mode": "RGBA",
+      "size_bytes": 194657,
+      "text_in_image": false
+    },
+    {
+      "name": "skill-cell-empty",
+      "file": "elements/skill-cell-empty.png",
+      "row": 3,
+      "col": 4,
+      "label": "暗色空技能格底",
+      "usage": "空技能格底。",
+      "size": [
+        394,
+        394
+      ],
+      "mode": "RGBA",
+      "size_bytes": 154595,
+      "text_in_image": false
+    },
+    {
+      "name": "book-card-normal",
+      "file": "elements/book-card-normal.png",
+      "row": 4,
+      "col": 1,
+      "label": "魔兽要诀书卡底（蓝 / 普通）",
+      "usage": "蓝色书卡底，中心叠技能图标与名称。",
+      "size": [
+        419,
+        563
+      ],
+      "mode": "RGBA",
+      "size_bytes": 306028,
+      "text_in_image": false
+    },
+    {
+      "name": "book-card-high",
+      "file": "elements/book-card-high.png",
+      "row": 4,
+      "col": 2,
+      "label": "高级魔兽要诀书卡底（红）",
+      "usage": "红色书卡底，中心叠技能图标与名称。",
+      "size": [
+        420,
+        563
+      ],
+      "mode": "RGBA",
+      "size_bytes": 320858,
+      "text_in_image": false
+    },
+    {
+      "name": "book-card-super",
+      "file": "elements/book-card-super.png",
+      "row": 4,
+      "col": 3,
+      "label": "超级魔兽要诀书卡底（紫）",
+      "usage": "紫色书卡底，中心叠技能图标与名称。",
+      "size": [
+        418,
+        563
+      ],
+      "mode": "RGBA",
+      "size_bytes": 303469,
+      "text_in_image": false
+    },
+    {
+      "name": "gem-badge-gold",
+      "file": "elements/gem-badge-gold.png",
+      "row": 4,
+      "col": 4,
+      "label": "金色宝石徽章底",
+      "usage": "徽章 / 段位 / 装饰底。",
+      "size": [
+        396,
+        515
+      ],
+      "mode": "RGBA",
+      "size_bytes": 266804,
+      "text_in_image": false
+    }
+  ],
+  "derived": [
+    {
+      "name": "window-panel-9slice",
+      "file": "elements/window-panel-9slice.png",
+      "base": "elements/window-panel.png",
+      "label": "窗口九宫格框（去四边中点纹样）",
+      "usage": "对局打书台与弹层外框；CSS border-image 九宫格（切片 150）使用，保留四角云纹，中心直接使用生成面板底图。",
+      "size": [
+        500,
+        409
+      ],
+      "mode": "RGBA",
+      "size_bytes": 214498,
+      "generated_by": "art/prepare-game-assets.py"
+    }
+  ],
+  "notes": [
+    "元素内无文字、无数字、无Logo、无图标；按钮、标题签、卡片中心留空，文字与技能图标请用 HTML/CSS 叠加。",
+    "切割件均在透明边外保留 12px 留边；如需要可自行 trim。",
+    "本版不含 hover / pressed 态、独立图标和原生九宫格切图；窗口九宫格用 art/prepare-game-assets.py 从 window-panel.png 派生的 window-panel-9slice.png，以 CSS border-image 实现。",
+    "源素材为纯文生图（未传参考图）；Seedream 5.5 原生透明模式当前账号未开通，本版用 5.0 flash 生成纯品红底后本地抠成 RGBA。"
+  ],
+  "source": {
+    "raw_image": "art/ui-kit-chroma-v1/images/img-01.jpg",
+    "prompt": "art/prompts/ui-kit-chroma-v1.txt",
+    "model": "doubao-seedream-5-0-flash-260915",
+    "seed": 20261221,
+    "text_only": true,
+    "sheet_size": "2048x2048",
+    "chroma_key": "magenta (local alpha key)"
+  }
+}

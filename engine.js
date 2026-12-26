@@ -8,6 +8,10 @@
  * - 冲突表可触发跳位事件；
  * - 顶掉最近 K 次内刚打入的技能且红格没有增加时标记循环；
  * - 技能格固定 4×4 = 16 格；每轮只出三张红书（高级兽决）。
+ * - 高级兽决分为物理 / 法术 / 辅助；每局只使用一种攻击流派，
+ *   物理书与法术书不会同局出现；每轮手牌优先保证至少两张本局攻击书。
+ * - 辅助再分物理型 / 法术型 / 双型，按本局流派过滤；同类型表定义互斥组，
+ *   同组兽决同时在灵宠与手牌中最多出现一本。
  * - 经典为全蓝起手 → 全红；挑战为红底 + 特殊技能 + 蓝格 → 全红。
  * - 挑战每关可带 1-3 个特殊技能（计入红格）；特殊技能可被顶掉，
  *   掉了仍可继续并全红通关，但全部保留才计“完美通关”。
@@ -23,6 +27,8 @@
 
   const RED_TIERS = new Set(['high', 'sp']);
   const BLUE_TIERS = new Set(['low', 'weak']);
+  const BOOK_ATTACK_TYPES = new Set(['physical', 'spell']);
+  const BOOK_CATEGORIES = new Set(['physical', 'spell', 'support']);
 
   const DEFAULT_RULES = {
     classicSlots: 4,
@@ -33,10 +39,18 @@
     conflictChance: 0.5,
     classicInitialSkills: ['必杀', '连击', '偷袭', '吸血'],
     challengeCoreSkills: ['高级必杀', '高级连击', '高级偷袭', '高级吸血'],
+    challengeSpellCoreSkills: ['高级法术暴击', '高级法术波动', '高级魔之心', '高级法术连击'],
     challengeCoreHighCount: 4,
     challengeSpecialCount: 1,
     cardTiers: ['high'],
     cardCount: 3,
+    defaultAttackType: 'physical',
+    minAttackCards: 2,
+    maxSupportCards: 1,
+    supportTypeFilter: true,
+    sameTypeGroups: [],
+    mainBooks: { physical: [], spell: [] },
+    mainBookPriority: true,
     targetSelection: 'uniform',
   };
 
@@ -59,6 +73,46 @@
       skillByName.set(skill.name, skill);
     }
     if (skillByName.size !== input.skills.length) throwError('duplicate skill names in input');
+
+    const sameTypeGroups = [];
+    const sameTypeGroupOf = new Map();
+    if (Array.isArray(ruleConfig.sameTypeGroups)) {
+      ruleConfig.sameTypeGroups.forEach((groupConfig, groupIndex) => {
+        const group = Array.isArray(groupConfig) ? groupConfig : groupConfig && groupConfig.members;
+        if (!Array.isArray(group) || group.length < 2) {
+          throwError('same type group must contain at least 2 skills');
+        }
+        if (!Array.isArray(groupConfig) && groupConfig && groupConfig.limit !== undefined && Number(groupConfig.limit) !== 1) {
+          throwError(`same type group limit is currently fixed at 1: ${groupConfig.id || groupIndex}`);
+        }
+        for (const name of group) {
+          if (typeof name !== 'string' || !skillByName.has(name)) {
+            throwError(`same type group references unknown skill: ${name}`);
+          }
+          if (sameTypeGroupOf.has(name)) {
+            throwError(`skill appears in multiple same type groups: ${name}`);
+          }
+          sameTypeGroupOf.set(name, groupIndex);
+        }
+        sameTypeGroups.push(group.slice());
+      });
+    }
+
+    const mainBookSets = { physical: new Set(), spell: new Set() };
+    if (ruleConfig.mainBooks && typeof ruleConfig.mainBooks === 'object') {
+      for (const type of BOOK_ATTACK_TYPES) {
+        const list = ruleConfig.mainBooks[type];
+        if (list === undefined) continue;
+        if (!Array.isArray(list)) throwError(`main books for ${type} must be an array`);
+        for (const name of list) {
+          const skill = skillByName.get(name);
+          if (!skill) throwError(`main book references unknown skill: ${name}`);
+          if (skill.tier !== 'high') throwError(`main book must be high tier: ${name}`);
+          if (skill.category !== type) throwError(`main book category mismatch: ${name}`);
+          mainBookSets[type].add(name);
+        }
+      }
+    }
 
     const orderList = Array.isArray(input.skillOrder) ? input.skillOrder.slice() : [];
     const orderIndex = new Map();
@@ -109,6 +163,41 @@
       return BLUE_TIERS.has(tier);
     }
 
+    function normalizeAttackType(value, fallback) {
+      const candidate = value === undefined || value === null || value === ''
+        ? fallback
+        : value;
+      if (!BOOK_ATTACK_TYPES.has(candidate)) throwError(`invalid attack type: ${candidate}`);
+      return candidate;
+    }
+
+    function highCategoryOf(name) {
+      const skill = skillInfo(name);
+      if (skill.tier !== 'high') return null;
+      if (!BOOK_CATEGORIES.has(skill.category)) {
+        throwError(`missing high book category: ${name}`);
+      }
+      return skill.category;
+    }
+
+    function highTypesOf(name) {
+      const skill = skillInfo(name);
+      if (skill.tier !== 'high') return null;
+      if (!Array.isArray(skill.types) || !skill.types.length) {
+        throwError(`missing high book types: ${name}`);
+      }
+      if (skill.types.some((type) => !BOOK_ATTACK_TYPES.has(type))) {
+        throwError(`invalid high book types: ${name}`);
+      }
+      if (skill.category === 'physical' && !skill.types.includes('physical')) {
+        throwError(`physical book missing physical type: ${name}`);
+      }
+      if (skill.category === 'spell' && !skill.types.includes('spell')) {
+        throwError(`spell book missing spell type: ${name}`);
+      }
+      return skill.types;
+    }
+
     function redCount(pet) {
       return pet.reduce((count, entry) => count + (isRedTier(skillInfo(entry.name).tier) ? 1 : 0), 0);
     }
@@ -122,6 +211,8 @@
       return {
         name: skill.name,
         tier: skill.tier,
+        category: skill.category || null,
+        types: Array.isArray(skill.types) ? skill.types : null,
         description: skill.description,
         icon: skill.icon,
         enteredRound: Number.isFinite(enteredRound) ? enteredRound : 0,
@@ -149,6 +240,24 @@
       if (!pool.length) return null;
       const index = randomIndex(pool.length);
       return pool.splice(index, 1)[0];
+    }
+
+    function takeSameTypeRandom(pools, usedGroups) {
+      const eligible = [];
+      for (const pool of pools) {
+        for (let i = 0; i < pool.length; i += 1) {
+          const name = pool[i];
+          const group = sameTypeGroupOf.get(name);
+          if (group !== undefined && usedGroups.has(group)) continue;
+          eligible.push({ pool, index: i });
+        }
+      }
+      if (!eligible.length) return null;
+      const choice = eligible[randomIndex(eligible.length)];
+      const [name] = choice.pool.splice(choice.index, 1);
+      const group = sameTypeGroupOf.get(name);
+      if (group !== undefined) usedGroups.add(group);
+      return name;
     }
 
     function namesOnPet(pet) {
@@ -191,12 +300,19 @@
       if (!Number.isInteger(total) || total < 1) throwError(`invalid challenge skill count: ${n}`);
       const opts = options || {};
       const coreNames = Array.isArray(ruleConfig.challengeCoreSkills) ? ruleConfig.challengeCoreSkills : [];
+      const attackType = normalizeAttackType(opts.attackType, ruleConfig.defaultAttackType || 'physical');
+      const coreSource = attackType === 'spell'
+        ? ruleConfig.challengeSpellCoreSkills
+        : coreNames;
+      if (!Array.isArray(coreSource)) {
+        throwError(`missing challenge core skills for ${attackType} attack type`);
+      }
       const requestedCore = Number.isFinite(Number(opts.coreHigh))
         ? Number(opts.coreHigh)
         : (Number(ruleConfig.challengeCoreHighCount) || 4);
-      const coreCount = Math.min(coreNames.length, Math.max(0, requestedCore), total);
+      const coreCount = Math.min(coreSource.length, Math.max(0, requestedCore), total);
       const chosen = [];
-      for (const name of coreNames.slice(0, coreCount)) {
+      for (const name of coreSource.slice(0, coreCount)) {
         if (skillByName.has(name)) chosen.push(name);
       }
       const used = new Set(chosen);
@@ -228,7 +344,8 @@
       return sortPet(chosen.map((name) => makeInstance(name, 0)));
     }
 
-    function drawRound(pet) {
+    function drawRound(pet, options) {
+      const opts = options || {};
       const petNames = namesOnPet(pet);
       const cards = [];
       const cardCount = Math.max(1, Number(ruleConfig.cardCount) || 3);
@@ -236,17 +353,102 @@
         ? ruleConfig.cardTiers
         : ['high'];
       const allowedTiers = new Set(configuredTiers);
-      const pool = cardPool(allowedTiers, petNames);
+      const requestedAttackType = opts.attackType !== undefined
+        ? opts.attackType
+        : ruleConfig.defaultAttackType;
+      const attackType = normalizeAttackType(requestedAttackType, 'physical');
+      const minAttackCards = Math.max(
+        0,
+        Math.min(
+          cardCount,
+          Number(opts.minAttackCards !== undefined ? opts.minAttackCards : ruleConfig.minAttackCards) || 0
+        )
+      );
+      const maxSupportCards = Math.max(
+        0,
+        Math.min(
+          cardCount,
+          Number(opts.maxSupportCards !== undefined ? opts.maxSupportCards : ruleConfig.maxSupportCards) || 0
+        )
+      );
+      const blockedByGroup = new Set();
+      for (const group of sameTypeGroups) {
+        if (group.some((name) => petNames.has(name))) {
+          group.forEach((name) => blockedByGroup.add(name));
+        }
+      }
+      const pool = cardPool(allowedTiers, petNames).filter((name) => {
+        if (blockedByGroup.has(name)) return false;
+        const category = highCategoryOf(name);
+        if (category === null) return true;
+        if (category === attackType) return true;
+        if (category === 'support') {
+          if (ruleConfig.supportTypeFilter === false) return true;
+          return highTypesOf(name).includes(attackType);
+        }
+        return false;
+      });
       if (pool.length < cardCount) {
         throwError(`not enough available red books at ${pet.length} skills`);
       }
-      for (let i = 0; i < cardCount; i += 1) {
-        const name = randomTake(pool);
+
+      const attackPool = pool.filter((name) => highCategoryOf(name) === attackType);
+      const supportPool = pool.filter((name) => highCategoryOf(name) === 'support');
+      const otherPool = pool.filter((name) => highCategoryOf(name) === null);
+      const mainSet = mainBookSets[attackType];
+      const mainPriority = ruleConfig.mainBookPriority !== false;
+      const mainAttackPool = mainPriority ? attackPool.filter((name) => mainSet.has(name)) : [];
+      const secondaryAttackPool = mainPriority
+        ? attackPool.filter((name) => !mainSet.has(name))
+        : attackPool.slice();
+      const picked = [];
+      const usedGroups = new Set();
+      let supportPicked = 0;
+
+      // 先尽量凑足本局攻击书；主书优先于非主书攻击书。
+      while (picked.length < Math.min(minAttackCards, cardCount)) {
+        let name = takeSameTypeRandom([mainAttackPool], usedGroups);
+        if (!name) name = takeSameTypeRandom([secondaryAttackPool], usedGroups);
+        if (!name) break;
+        picked.push(name);
+      }
+
+      // 其余位置先补主书，主书用尽后再从非主书攻击书 / 辅助书中抽取。
+      while (picked.length < cardCount) {
+        let name = takeSameTypeRandom([mainAttackPool], usedGroups);
+        if (!name) {
+          const allowSupport = supportPicked < maxSupportCards;
+          const pools = allowSupport
+            ? [secondaryAttackPool, supportPool, otherPool]
+            : [secondaryAttackPool, otherPool];
+          name = takeSameTypeRandom(pools, usedGroups);
+          if (!name && !allowSupport) {
+            // 攻击书不足时只能放宽辅助书上限，避免手牌不足三张。
+            name = takeSameTypeRandom([supportPool], usedGroups);
+          }
+        }
+        if (!name) throwError(`no available skill for red-book card at ${pet.length} skills`);
+        if (highCategoryOf(name) === 'support') supportPicked += 1;
+        picked.push(name);
+      }
+
+      // 洗牌，避免两张攻击书永远固定出现在前两格。
+      for (let i = picked.length - 1; i > 0; i -= 1) {
+        const j = randomIndex(i + 1);
+        const temp = picked[i];
+        picked[i] = picked[j];
+        picked[j] = temp;
+      }
+
+      for (const name of picked) {
         if (!name) throwError(`no available skill for red-book card at ${pet.length} skills`);
         const skill = skillInfo(name);
         cards.push({
           name: skill.name,
           tier: skill.tier,
+          category: skill.category,
+          types: Array.isArray(skill.types) ? skill.types : null,
+          main: mainSet.has(skill.name),
           description: skill.description,
           icon: skill.icon,
           group: 'high',
@@ -273,6 +475,11 @@
       if (n < 1) throwError('pet must have at least one skill');
       const petNames = namesOnPet(pet);
       if (petNames.has(bookName)) throwError(`pet already has skill: ${bookName}`);
+      for (const group of sameTypeGroups) {
+        if (group.includes(bookName) && group.some((name) => petNames.has(name))) {
+          throwError(`same type skill already present: ${bookName}`);
+        }
+      }
 
       const usedBefore = Number.isFinite(usedBooksBefore) ? usedBooksBefore : 0;
       const round = usedBefore + 1;
