@@ -1,0 +1,349 @@
+/* 紫金仙境 · 独立手机预览。沿用原始技能图集、灵宠和动态文本。 */
+:root {
+  --moon: #fff0bd;
+  --lavender: #e1dbff;
+  --rim: #dbb879;
+  --night: linear-gradient(155deg,#3b3068f7,#1e1944fa 55%,#141334fa);
+  --violet: linear-gradient(#9570db,#6942af 50%,#432679);
+  --depth: inset 0 0 0 3px #140d36aa, inset 0 0 0 4px #c4a0fa47, 0 7px 18px #08062866;
+}
+body {
+  background-color: #231552;
+  background-blend-mode: luminosity;
+}
+body::before {
+  background:
+    radial-gradient(ellipse at 75% 24%, #ae6fff42, transparent 50%),
+    linear-gradient(#100c3ace, #31206777 46%, #100b32ed);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 21% 16%, #fff3bc 0.8px, transparent 2px) 0 0/89px 127px,
+    radial-gradient(circle at 52% 76%, #b3c4ff 0.6px, transparent 1.5px) 0 0/69px 83px,
+    radial-gradient(circle at 72% 38%, #fff5da 1px, #cd8df96e 2px, transparent 6px) 0 0/197px 181px;
+}
+.game-screen, .stage-screen { background: none; }
+.icon-btn, .stat-icon, .stat-chip.current .stat-icon, .chapter-badge {
+  background: radial-gradient(at 50% 0%,#7760ae,#241a50 78%);
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #251948, 0 2px 5px #0d0723aa;
+  color: var(--moon);
+}
+.topbar-title { text-align: center; }
+.screen .topbar-title h1 { color: var(--moon); font-size: clamp(18px,5.5vw,24px); }
+.topbar-title h1::before, .topbar-title h1::after {
+  content: "✦";
+  font-size: .6em;
+  margin: 0 .8em;
+  vertical-align: middle;
+  text-shadow: 0 0 9px #ffaaf9;
+}
+.topbar-title p, .stage-summary p, .stage-note, .page-hint { color: var(--lavender); }
+
+/* 首页，中心留给灵兽和星环。 */
+.home-logo-wrap { margin-top: max(42px,7dvh); }
+.logo-plaque, .loading-plaque {
+  background: none;
+  border: none;
+  box-shadow: none;
+  transform: none;
+  aspect-ratio: auto;
+  flex-direction: column;
+}
+.logo-main, .loading-main {
+  color: var(--moon);
+  -webkit-text-stroke: 0;
+  font-size: clamp(54px,9dvh,86px);
+  text-shadow: 0 3px #a37a48,0 6px #342050,0 0 26px #e5abff;
+}
+.logo-seal, .loading-seal {
+  position: static;
+  transform: none;
+  margin-top: 12px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font: bold 15px Georgia,serif;
+  letter-spacing: .5em;
+  padding: 0 0 0 .5em;
+}
+.logo-sub { margin: 8px 0; color: var(--lavender); }
+.home-screen::before {
+  content: "";
+  order: 1;
+  flex: 1 0 100px;
+  width: 100%;
+  background:
+    url("assets/beasts/shuling-base.webp") center / contain no-repeat,
+    radial-gradient(circle closest-side, #ffecad5e, #af72ff70 72%, transparent 73% 83%, #ffdc94aa 84%, transparent 85% 91%, #bd96ff88 92%, transparent 93%);
+  filter: drop-shadow(0 8px 15px #8d55e977);
+}
+.home-cta { order: 2; padding: 16px 0; flex: none; }
+.home-cta .mode-btn, .modal-panel .btn {
+  border: 1px solid var(--rim);
+  border-image: none;
+  border-radius: 16px;
+  box-shadow: var(--depth);
+  background: var(--night);
+  color: var(--moon);
+  padding: 6px 12px;
+}
+.home-cta .mode-btn { height: clamp(68px,10dvh,88px); }
+.home-cta .jade, .modal-panel .btn.primary, .modal-panel .btn.gold {
+  background: var(--violet);
+  text-shadow: 0 2px 2px #1d0d3f;
+}
+.home-cta .mode-title { font-size: 23px; letter-spacing: .1em; }
+
+/* 信息与操作区按可用高度排列。 */
+.game-screen.battle-log-hidden {
+  --room: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  max-width: clamp(320px, calc(var(--room) * .535), 460px);
+  gap: clamp(6px,1.35dvh,14px);
+}
+.stat-row { margin: 0; }
+.stat-row .stat-chip {
+  border: 1px solid #af96e266;
+  border-image: none;
+  background: linear-gradient(110deg,#372c64ef,#19163ae6);
+  min-height: 42px;
+  padding: 4px 7px;
+  border-radius: 22px;
+  justify-content: center;
+  gap: 7px;
+}
+.stat-chip > div { display: contents; }
+.stat-label { font-size: 12px; color: var(--lavender); }
+.stat-value { font-size: 18px; margin: 0; }
+.stat-row .stat-icon { width: 25px; height: 25px; flex: none; }
+.progress-section { margin: 0 5px; }
+.progress-head, .progress-head strong { color: var(--moon); font-size: 13px; }
+.progress-track { background: #0c0925; border-color: #ae8cd7; }
+.progress-fill, .loading-bar {
+  background: linear-gradient(90deg,#7951ed,#d78fff 70%,#fff1ba);
+  box-shadow: 0 0 12px #d293fe;
+}
+.pet-panel, .modal-panel, .loading-panel {
+  border: 1px solid var(--rim);
+  border-image: none;
+  background: var(--night);
+  box-shadow: var(--depth);
+  border-radius: 20px;
+}
+.battle-log-hidden .pet-panel {
+  margin: auto 0;
+  padding: 14px;
+  flex-shrink: 1;
+  min-height: 244px;
+}
+.pet-side {
+  position: absolute;
+  left: 16px;
+  top: 11px;
+  width: 44px;
+  z-index: 2;
+}
+.pet-portrait { border: 2px solid #ffe7a7; background: #574490; }
+.pet-name, .pet-count { display: none; }
+.pet-main { display: flex; flex-direction: column; min-height: 0; }
+.pet-main-head {
+  flex: none;
+  min-height: 38px;
+  padding-left: 55px;
+  margin-bottom: 12px;
+}
+.panel-tag {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--moon);
+  font: bold 18px var(--font-display);
+  letter-spacing: .1em;
+}
+.page-hint { font-size: 12px; }
+.special-goal:not(.lost) { background: #543574; font-size: 10px; height: 23px; }
+.skill-grid {
+  aspect-ratio: 1;
+  width: 100%;
+  min-height: 0;
+  gap: clamp(5px,1.8vw,8px);
+  grid-template-rows: repeat(4,minmax(0,1fr));
+}
+.skill-grid .skill-cell { aspect-ratio: auto; min-height: 0; }
+.quality-red { --tone: #f45f72; --base: #721932; }
+.quality-blue { --tone: #6fbcff; --base: #183780; }
+.skill-cell.sp { --tone: #d889ff; --base: #65288d; }
+.skill-cell.filled {
+  background: linear-gradient(150deg,var(--tone),var(--base) 66%);
+  border: 1px solid #ffdc9c;
+  box-shadow: inset 0 0 0 3px #150d3999, inset 0 0 0 4px var(--tone),0 2px 5px #090822;
+  border-radius: 13px;
+}
+.skill-cell.filled .skill-icon { width: min(65%,44px,6dvh); }
+.skill-cell .skill-badge { font-size: 10px; background: var(--base); }
+.skill-cell.empty {
+  background: linear-gradient(150deg,#120f30,#241c47);
+  border: 1px solid #77609f70;
+  box-shadow: inset 0 3px 8px #08042199;
+  border-radius: 13px;
+}
+.skill-cell.empty::after { border-color: #9883cf45; width: 12%; height: 12%; }
+.game-screen.battle-log-hidden .round-line {
+  margin: 0;
+  color: #f3e9ff;
+  font-size: 12px;
+  text-shadow: 0 1px 3px #150d34;
+}
+.round-pill, .round-type { background: #31245a; color: var(--moon); border-color: #9675bc; }
+.book-tray { margin: 0; }
+.book-card.group-high { --light: #ff8b93; --mid: #aa294d; --dark: #470e32; }
+.book-card.group-blue { --light: #84d8ff; --mid: #325cb6; --dark: #14285f; }
+.book-card.group-sp { --light: #f0aaff; --mid: #8943c4; --dark: #3e1455; }
+.book-tray .book-card {
+  aspect-ratio: .8;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 4px;
+  border: 1px solid #fbd698;
+  border-radius: 9px 15px 15px 9px;
+  background:
+    linear-gradient(90deg,#260e3655 5%,#ffdb9466 6%,transparent 7%),
+    radial-gradient(ellipse at 50% 0,var(--light),transparent 58%),
+    linear-gradient(var(--mid),var(--dark));
+  box-shadow: inset 0 0 0 3px var(--dark), inset 0 0 0 4px #ffdc9377, 0 4px 0 #100826;
+  animation-fill-mode: backwards;
+}
+.book-card .book-meta { gap: 2px; }
+.book-card .book-tier, .book-card .book-category {
+  padding: 2px 3px;
+  font-size: 9px;
+  border-radius: 4px;
+  background: #210c32a6;
+  color: #fff4d4;
+}
+.book-icon { outline: 1px solid #ffedb7; box-shadow: 0 0 15px var(--light); }
+.book-name { font-size: clamp(11px,3.2vw,14px); }
+.book-card.main-book::after {
+  content: "✦";
+  position: absolute;
+  inset: auto 0 0;
+  color: var(--moon);
+  text-shadow: 0 0 6px #ffb961;
+}
+button:focus-visible { outline: 2px solid #ffedaa; outline-offset: 2px; }
+.book-tray .book-card:enabled:active, .home-cta .mode-btn:active {
+  transform: translateY(3px) scale(.96);
+  filter: brightness(1.2);
+}
+.book-tray .book-card:disabled { filter: saturate(.45); opacity: .66; }
+
+/* 选关、设置与结算 */
+.stage-screen { background: linear-gradient(#12103350,#100d30bf); }
+.stage-summary { align-items: center; padding: 10px 0; }
+.stage-summary h2 { color: var(--moon); font-size: 19px; }
+.stage-summary .stage-progress {
+  padding: 7px 10px;
+  border: 1px solid #c699ef77;
+  border-radius: 14px;
+  border-image: none;
+  background: #241849;
+  max-width: 42%;
+  white-space: normal;
+}
+.chapter-list { gap: 8px; }
+.chapter-row, .level-grid .stage-card {
+  background: var(--night);
+  border: 1px solid #ad95df75;
+  border-radius: 14px;
+  box-shadow: 0 4px 10px #0a082a77;
+}
+.chapter-row { min-height: 60px; }
+.chapter-row.current, .level-grid .open {
+  background: var(--violet);
+  border-color: var(--moon);
+  box-shadow: var(--depth),0 0 14px #b68bff60;
+}
+.chapter-row.locked, .level-grid .locked { opacity: .85; filter: saturate(.6); }
+.chapter-meta, .chapter-progress, .chapter-title b, .chapter-state { color: var(--lavender); }
+.chapter-row.current .chapter-state { color: var(--moon); }
+.level-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.level-grid .stage-card { aspect-ratio: 1; }
+.level-grid .stage-num { font-size: clamp(22px,7vw,32px); }
+.level-grid .stage-best.empty { display: none; }
+.level-grid .cleared { border-color: #8bc9ff; }
+.level-grid .perfect { border-color: var(--moon); }
+.stage-note { background: #191535cf; }
+.loading-screen { background: radial-gradient(ellipse at 50% 35%,#493272,#100c2e); }
+.modal-panel .modal-title {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 38px;
+  color: var(--moon);
+}
+.modal-panel .modal-title::before { content: "✦"; margin-right: 8px; }
+.modal-panel .modal-body { padding: 20px; }
+.victory-panel .modal-body { padding: 0; }
+.modal-panel.victory-scene { background: var(--night); overflow-y: auto; }
+.victory-hero {
+  flex: none;
+  background: radial-gradient(ellipse at 50% 60%, #c796e5, #573585 48%, #181135 84%);
+}
+.modal-panel .btn.danger { background: linear-gradient(#b44470,#742051); }
+.modal-panel .btn { min-width: 78px; }
+.book-ghost { box-shadow: 0 0 8px #ffe7a5,0 0 24px #bd7bff; }
+
+/* 结算时保留手牌占位，避免最后一击改变技能坐标。 */
+.game-screen.battle-log-hidden:not(:has(.book-tray))::after {
+  content: "";
+  width: calc((100% - 2 * clamp(6px,1.8vw,9px)) / 3);
+  aspect-ratio: .8;
+  flex: none;
+}
+@media (max-height: 740px) {
+  .game-screen.battle-log-hidden { gap: 5px; }
+  .stat-row .stat-chip { min-height: 34px; }
+  .battle-log-hidden .pet-panel { padding: 10px; }
+  .pet-side { top: 9px; width: 36px; }
+  .pet-main-head { min-height: 32px; padding-left: 48px; margin-bottom: 7px; }
+  .book-tray .book-card { padding: 6px 3px 10px; gap: 2px; }
+  .book-card .book-icon { width: 34px; height: 34px; }
+  .book-card .book-name { min-height: 24px; font-size: 11px; }
+  .home-cta { padding-block: 6px; }
+}
+@media (max-width: 350px) {
+  .stat-row .stat-icon { display: none; }
+  .book-card .book-meta { gap: 0; }
+  .book-card .book-category, .book-card .book-tier { padding-inline: 2px; }
+  .game-screen.battle-log-hidden .round-line { font-size: 11px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body::after { animation: starlight 4s ease-in-out alternate infinite; }
+  .home-screen::before { animation: levitate 4s ease-in-out infinite; }
+  .home-logo-wrap, .home-cta, .chapter-list, .level-grid {
+    animation: moonrise .4s cubic-bezier(.2,.8,.3,1) backwards;
+  }
+  .home-cta { animation-delay: .12s; }
+  .success-pulse .pet-portrait { animation: acclaim .55s ease-out; }
+  .book-tray .book-card { animation-name: drawTome; }
+}
+@keyframes starlight {
+  from { opacity: .4; }
+  to { opacity: 1; translate: 0 -7px; }
+}
+@keyframes levitate { 50% { translate: 0 -7px; } }
+@keyframes moonrise { from { opacity: 0; translate: 0 12px; } }
+@keyframes acclaim {
+  42% { scale: 1.14; rotate: -8deg; box-shadow: 0 0 19px #ffe2a4; }
+  78% { scale: .98; rotate: 3deg; }
+}
+@keyframes drawTome {
+  from { opacity: 0; transform: translateY(16px) rotate(-4deg) scale(.93); }
+  75% { transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
