@@ -1,0 +1,53 @@
+/* 紫金仙境的光色，仅绘制表面，不覆盖布局和技能图集。 */
+body {
+  background:
+    radial-gradient(circle at 12% 21%, #fff2bb 0.7px, transparent 1.6px) 0 0 / 103px 159px,
+    radial-gradient(circle at 78% 43%, #ffdc9777 1px, transparent 3px) 0 0 / 183px 193px,
+    radial-gradient(ellipse at 50% 55%, #bf837d, transparent 68%),
+    linear-gradient(#151839, #514282 45%, #251d4f);
+}
+body::before {
+  background:
+    radial-gradient(ellipse at 50% 60%, #ffc58144, transparent 56%),
+    linear-gradient(#0d1033ec, #4935846b 38%, #57306933 66%, #170f39db);
+}
+.game-top h1, .stat-value, .panel-tag {
+  text-shadow: 0 2px 2px #3d1c32, 0 0 10px #ffab4180;
+}
+.stat-row .stat-chip {
+  border-color: #ffd891;
+  background: linear-gradient(120deg,#493152e6,#191934ec 60%,#614039dc);
+  box-shadow: inset 0 1px 3px #ffdd9877, inset 0 -2px 4px #f692483d, 0 2px 9px #180b37a6;
+}
+.progress-track { border-color:#e9b975; }
+.progress-fill {
+  background: linear-gradient(#fffbd1,#ffcf60 43%,#ed8a26 82%,#ffe7aa);
+  box-shadow: 0 0 10px #ffac35;
+}
+.pet-panel {
+  border-color:#ffe6a1;
+  background:
+    radial-gradient(ellipse at 100% 100%,#674b9170,transparent 44%),
+    linear-gradient(150deg,#323058f7,#10132bf7 65%,#292047f7);
+  box-shadow: inset 0 0 0 2px #753f29, inset 0 0 0 3px #ffc66a,
+    inset 0 0 18px #c383543d, 0 0 10px #ffb24666, 0 8px 16px #11092aa6;
+}
+.pet-portrait { box-shadow:0 0 0 2px #995226,0 0 0 3px #ffdf87,0 0 14px #ffb93da6; }
+.book-tray .book-card.group-high {
+  border-color:#ffe798;
+  background:
+    radial-gradient(ellipse at 50% 0,#ffb35355,transparent 60%),
+    repeating-linear-gradient(45deg,transparent 0 10px,#ffca7120 11px,transparent 12px 22px),
+    linear-gradient(155deg,#e32b29,#a40d1c 65%,#6d0b23);
+  box-shadow: inset 0 0 0 2px #803017,inset 0 0 0 3px #ffc85e,
+    inset 0 0 12px #ff9638aa,0 3px 7px #170629aa;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .progress-fill::after {
+    background:linear-gradient(110deg,transparent 42%,#fffbd9cc 50%,transparent 58%) 150% 0 / 300% 100%;
+    animation: gold-glint 3.4s ease-in-out infinite;
+  }
+}
+@keyframes gold-glint {
+  55%,100% { background-position:-50% 0; }
+}
