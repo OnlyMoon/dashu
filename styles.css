@@ -1194,18 +1194,6 @@ h4 {
   pointer-events: none;
 }
 
-.pet-side {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 clamp(62px, 18vw, 84px);
-  width: clamp(62px, 18vw, 84px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-}
-
 .pet-portrait {
   display: block;
   width: 100%;
@@ -1215,20 +1203,6 @@ h4 {
     0 0 0 2px rgba(255, 215, 137, 0.3),
     0 0 16px rgba(75, 180, 153, 0.18),
     0 4px 10px rgba(0, 0, 0, 0.35);
-}
-
-.pet-name {
-  font-family: var(--font-display);
-  font-size: 12.5px;
-  color: #ffe1a0;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-}
-
-.pet-count {
-  font-size: 10px;
-  color: rgba(255, 237, 194, 0.7);
-  line-height: 1.1;
 }
 
 .pet-main {
@@ -4497,11 +4471,6 @@ body::before {
     margin-top: 14px;
   }
 
-  .pet-side {
-    flex-basis: 58px;
-    width: 58px;
-  }
-
   .pet-panel {
     padding: 4px;
     gap: 8px;
@@ -4596,11 +4565,6 @@ body::before {
 
   .game-screen .topbar-title h1 {
     font-size: 19px;
-  }
-
-  .pet-side {
-    flex-basis: 58px;
-    width: 58px;
   }
 
   .pet-panel {
@@ -4708,4 +4672,327 @@ body::before {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* 朱批兽卷 · 手机竖屏 */
+.game-screen, .stage-screen {
+  background: linear-gradient(#06253699, #082c3866 48%, #031c29c9);
+}
+.topbar-title { text-align: center; }
+.screen .topbar-title h1 {
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: min(100%, 222px);
+  height: 46px;
+  background: url("assets/ui/v2/elements/title-tab-red.webp") center / 100% 100% no-repeat;
+  color: #fff1be;
+  font-size: clamp(16px, 4.8vw, 21px);
+}
+.screen .topbar-title p { color: #fff4d9; text-shadow: 0 1px 4px #051628; }
+.companion {
+  flex: none;
+  display: grid;
+  grid-template-columns: clamp(46px, 14vw, 62px) 1fr;
+  align-items: center;
+  gap: 3px 15px;
+  border: 1px solid #efc47e;
+  border-radius: 16px;
+  padding: 9px 14px;
+  background: linear-gradient(120deg,#17565d,#092737 80%);
+  box-shadow: inset 0 0 0 3px #081f2d, inset 0 0 0 4px #f0bc6d40, 0 5px 14px #02152366;
+}
+.companion .pet-portrait { grid-row: span 2; }
+.companion .stat-row { margin: 0; gap: 6px; }
+.companion .stat-chip {
+  border: none;
+  min-height: 0;
+  padding: 0;
+  gap: 4px;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.companion .stat-chip > div { display: contents; }
+.companion .stat-icon { width: 22px; height: 22px; flex: none; }
+.companion .stat-icon svg { width: 14px; height: 14px; }
+.companion .stat-label { color: #fff1ce; font-size: 11px; }
+.companion .stat-value { font-size: 18px; margin: 0; }
+.companion .progress-section { margin: 0; }
+.companion .progress-head { color: #fff1ce; font-size: 12px; margin-bottom: 2px; }
+.companion .progress-track { height: 8px; }
+.game-screen .progress-fill {
+  background: linear-gradient(#fff4b4, #ffc653 55%, #e68230);
+  box-shadow: 0 0 12px #ffcc51;
+}
+.game-screen .pet-panel {
+  background: radial-gradient(ellipse at top, #23616a, #082538 90%);
+}
+.game-screen .skill-cell.empty { opacity: .54; }
+.game-screen .round-line { color: #fff3d7; font-size: 12px; }
+.game-screen .round-line::before, .game-screen .round-line::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #edc681);
+}
+.game-screen .round-line::after { rotate: 180deg; }
+.game-screen .book-card {
+  justify-content: center;
+  padding: 9% 5% 16%;
+  gap: clamp(3px, .8vh, 8px);
+  transition: translate .18s ease, filter .18s ease;
+}
+.book-card .book-name { color: #fff4ca; text-shadow: 0 2px 3px #440600; }
+.book-card .book-icon { outline: 1px solid #ffe1a978; }
+.game-screen .book-card::after {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 32%, #fff2b74d, transparent 68%);
+  translate: -140% 0;
+}
+@media (hover:hover) {
+  .game-screen .book-card:hover:enabled {
+    translate: 0 -6px;
+    filter: brightness(1.13) drop-shadow(0 4px 8px #ffc55666);
+  }
+  .game-screen .book-card:hover:enabled::after {
+    translate: 140% 0;
+    transition: translate .55s ease;
+  }
+}
+.game-screen .book-card:active:enabled { translate: 0 2px; }
+.game-screen.battle-log-hidden .pet-panel { margin-block: auto; }
+.game-screen.battle-log-hidden .round-line { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .celebrate .pet-portrait { animation: spiritJump .55s ease-out; }
+  .nod .pet-portrait { animation: spiritNod .38s ease-in-out; }
+  .game-screen .book-card { animation-name: dealBook; animation-fill-mode: backwards; }
+}
+@keyframes spiritFloat {
+  50% { translate: 0 -3%; }
+}
+@keyframes spiritJump {
+  18% { transform: translateY(4px) scale(1.03,.96); }
+  48% { transform: translateY(-14px) rotate(-6deg); filter: brightness(1.25); }
+  80% { transform: translateY(2px) rotate(2deg); }
+}
+@keyframes spiritNod {
+  50% { transform: translateY(5px) rotate(4deg); }
+}
+@keyframes dealBook {
+  from { opacity: 0; transform: translateY(18px) scale(.93) rotate(-4deg); }
+  70% { transform: translateY(-3px) scale(1.01); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 最后一张书飞出后保持落点坐标。 */
+.book-tray:empty::before { content: ""; aspect-ratio: 419 / 563; }
+/* 棋盘和手牌按安全区内可用高度一起缩放。 */
+.game-screen.battle-log-hidden {
+  --usable: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  max-width: clamp(310px, calc(var(--usable) * .58), 480px);
+  row-gap: clamp(4px, calc(var(--usable) * .009), 10px);
+}
+.game-screen .pet-main-head { min-height: 24px; margin-bottom: 8px; }
+.game-screen .panel-tag {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ffe1a1;
+  font: bold 17px var(--font-display);
+  letter-spacing: .14em;
+}
+.game-screen .page-hint { color: #e7d7b7; font-size: 12px; }
+.skill-cell.filled .skill-icon { width: min(57%, 42px); translate: 0 -13%; }
+.cell-caption {
+  position: absolute;
+  bottom: 6%;
+  width: 94%;
+  text-align: center;
+  color: #fff7da;
+  font: bold clamp(9px, 2.8vw, 12px)/1.4 var(--font-ui);
+  text-shadow: 0 1px 2px #000;
+  background: linear-gradient(90deg, transparent, #0b101eee 20% 80%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.skill-cell .skill-badge { top: 2px; bottom: auto; font-size: 9px; }
+.game-screen .book-tray { margin-top: 0; }
+@media (max-height: 740px) {
+  .game-screen.battle-log-hidden { row-gap: 4px; }
+  .game-screen .pet-main-head { min-height: 19px; margin-bottom: 4px; }
+  .game-screen .pet-panel { border-width: 13px; border-image-width: 13px; padding: 2px; }
+  .game-screen .topbar-title h1 { height: 37px; width: 178px; }
+  .companion { padding-block: 6px; }
+}
+@media (max-width: 355px) {
+  .companion .stat-icon { display: none; }
+  .game-screen .round-line { font-size: 11px; }
+}
+/* 主页书灵兽和星芒。 */
+.home-spirit {
+  position: relative;
+  width: 100%;
+  flex: 1 0 96px;
+  background: radial-gradient(ellipse closest-side, #ffe5a78a, transparent);
+}
+.home-spirit img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 78%;
+  height: 86%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 10px #031b2c88);
+}
+.home-screen .home-cta { padding-top: 4px; flex: none; }
+.home-spirit::before,
+.home-spirit::after {
+  content: "✦";
+  position: absolute;
+  top: 26%;
+  left: 9%;
+  color: #fff2b8;
+  font-size: 24px;
+  text-shadow: 0 0 8px #ffbd30, 0 0 16px #ffc35c;
+  pointer-events: none;
+}
+.home-spirit::after {
+  top: 58%;
+  left: 88%;
+  font-size: 17px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-spirit img { animation: spiritFloat 3.6s ease-in-out infinite; }
+  .home-spirit::before,
+  .home-spirit::after { animation: glint 2.6s ease-in-out infinite alternate; }
+  .home-spirit::after { animation-delay: -2s; }
+  .home-logo-wrap, .home-cta, .chapter-list, .stage-grid {
+    animation: revealPanel .36s cubic-bezier(.21,.8,.35,1) backwards;
+  }
+  .home-cta { animation-delay: .12s; }
+}
+@keyframes glint {
+  from { opacity: .35; transform: scale(.65) rotate(-15deg); }
+  to { opacity: 1; transform: scale(1.1) rotate(15deg); }
+}
+@keyframes revealPanel {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* 紧凑屏优先保留底部手牌的完整触控区域。 */
+.game-screen.battle-log-hidden .pet-panel {
+  flex-shrink: 1;
+  min-height: 238px;
+}
+.battle-log-hidden .pet-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.battle-log-hidden .pet-main-head { flex: none; }
+.battle-log-hidden .skill-grid {
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  min-height: 0;
+  aspect-ratio: 1;
+  width: 100%;
+  flex-shrink: 1;
+}
+.battle-log-hidden .skill-cell { aspect-ratio: auto; min-height: 0; }
+@media (max-height: 740px) {
+  .game-screen .book-card {
+    aspect-ratio: .84;
+    padding: 5% 4% 10%;
+    gap: 2px;
+  }
+  .book-tray:empty::before { aspect-ratio: .84; }
+  .skill-cell.filled .skill-icon { width: min(52%, 5dvh); }
+  .cell-caption { font-size: 9px; bottom: 4%; }
+  .game-screen .topbar-title p { display: none; }
+  .game-screen .game-top { min-height: 38px; }
+}
+.stage-screen {
+  background: linear-gradient(#082b3ca6, #082638e6);
+}
+.stage-screen .stage-summary {
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #f6d58c77;
+}
+.stage-summary h2 { font-size: 19px; }
+.stage-summary p, .stage-note { color: #e8dbbd; }
+.stage-screen .stage-progress {
+  border: 1px solid #ddb266;
+  border-image: none;
+  border-radius: 12px;
+  background: #103c46;
+  padding: 6px 9px;
+  max-width: 42%;
+  white-space: normal;
+}
+.chapter-list { gap: 9px; }
+.chapter-row { min-height: 62px; border-width: 1px; }
+.chapter-row.current {
+  background: linear-gradient(110deg,#1c726a,#104555);
+  border-color: #ffe19b;
+  box-shadow: inset 0 0 0 3px #062e39, inset 0 0 0 4px #fff0bd55, 0 4px 10px #03253580;
+}
+.chapter-row.locked, .stage-card.locked {
+  opacity: .88;
+  filter: saturate(.55);
+}
+.chapter-row.locked .chapter-arrow { visibility: hidden; }
+.chapter-screen .chapter-title { font-size: 16px; }
+.chapter-screen .chapter-meta, .chapter-progress { color: #d4e1db; }
+.chapter-row.current .chapter-state { color: #fff2b6; }
+.level-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.level-grid .stage-card { aspect-ratio: 1; }
+.level-grid .stage-card.open {
+  background-image: url("assets/ui/v2/elements/skill-cell-red.webp");
+  filter: drop-shadow(0 3px 6px #ffc55544);
+}
+.level-grid .stage-card.cleared { background-image: url("assets/ui/v2/elements/skill-cell-blue.webp"); }
+.level-grid .stage-card.perfect { background-image: url("assets/ui/v2/elements/skill-cell-purple.webp"); }
+.level-grid .stage-state { color: #fff2d5; font-size: 11px; }
+.level-grid .stage-num { font-size: clamp(24px, 7vw, 32px); }
+.level-grid .stage-best.empty { display: none; }
+.level-grid .stage-unit { font-size: 12px; }
+.flying-page {
+  position: fixed;
+  z-index: 77;
+  width: 16px;
+  height: 22px;
+  opacity: 0;
+  border-radius: 2px 5px 2px 2px;
+  border: 2px solid #ffdf8a;
+  background: repeating-linear-gradient(90deg,#fff0bb 0 3px,#bf6937 3px 4px);
+  box-shadow: 0 0 10px #ffc75f;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game-screen .book-card:active:enabled { scale: .95; filter: brightness(1.16); }
+  .companion.celebrate .progress-head::after {
+    content: "升红";
+    position: absolute;
+    left: 50%;
+    padding: 2px 5px;
+    border: 2px solid #ffdf93;
+    outline: 2px solid #9a2a20;
+    border-radius: 4px;
+    color: #fff4c5;
+    background: #b32821;
+    font: bold 14px var(--font-display);
+    animation: redSeal .85s ease-out both;
+  }
+  .companion .progress-head { position: relative; }
+}
+@keyframes redSeal {
+  from { opacity: 0; transform: translate(-50%,-20%) scale(2) rotate(-22deg); }
+  24% { opacity: 1; transform: translate(-50%,-20%) scale(.9) rotate(-8deg); }
+  40%, 70% { opacity: 1; transform: translate(-50%,-20%) rotate(-8deg); }
+  to { opacity: 0; transform: translate(-50%,-65%) rotate(-8deg); }
 }
