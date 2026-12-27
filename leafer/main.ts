@@ -1,0 +1,392 @@
+import { Leafer, Canvas, PointerEvent } from 'leafer-game'
+import { Game, Mode, Move, Skill, stages, StoragePort } from './model'
+import { Brush, cell } from './draw'
+import { flight, timing, victory, skills, success, celebrate } from './effects'
+import { load } from './assets'
+declare function require(path: string): any
+const audio = require('../sfx.js')
+export interface Host extends StoragePort {
+  view: HTMLCanvasElement | string
+  size(): { width: number; height: number; ratio: number }
+  image(): HTMLImageElement
+  eventer?: object
+  reduced?: boolean
+}
+type Menu = 'home' | 'settings' | 'victory' | 'levels' | 'info' | 'restart' | 'leave' | 'clear' | ''
+export async function launch(host: Host) {
+  const images = await load(host.image),
+    game = new Game(host)
+  const size = host.size(),
+    ratio = Math.min(size.ratio, 1.75)
+  const scene = new Leafer({
+    view: host.view,
+    width: size.width,
+    height: size.height,
+    pixelRatio: ratio,
+    eventer: host.eventer,
+  })
+  // Limit the dirty area during idle playback. Only the backdrop and dialogs span the screen.
+  function layer(x = 0, y = 0, width = 390, h = 0, density = ratio) {
+    const node = new Canvas({ width, height: h || 844, pixelRatio: density, hittable: false })
+    scene.add(node)
+    return {
+      node,
+      x,
+      y,
+      h,
+      density,
+      b: new Brush(node.context as unknown as CanvasRenderingContext2D, images),
+    }
+  }
+  const base = layer(),
+    idle = layer(0, 345, 136, 140),
+    dragon = layer(230, 95, 106, 100)
+  const tiles = layer(0, 0, 390, 0, Math.min(ratio, 1.35)),
+    overlay = layer()
+  const layers = [base, idle, dragon, tiles, overlay]
+  let scale = 1,
+    height = 844,
+    offset = 0,
+    left = 0,
+    dirty = true,
+    tileDirty = true,
+    hint = 0,
+    lastIdle = 0
+  let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : '',
+    mode: Mode = 'classic',
+    page = 0,
+    info: Skill | undefined
+  let warningUntil = 0,
+    warning = ''
+  let move: Move | undefined,
+    started = 0,
+    landed = false,
+    hit = false,
+    finished = false
+  let buttons: { x: number; y: number; w: number; h: number; action: () => void }[] = []
+  audio.setEnabled(game.progress.sound)
+  function resize() {
+    const s = host.size()
+    scene.resize({ width: s.width, height: s.height })
+    scale = Math.min(s.width / 390, s.height / 680, 1.6)
+    left = (s.width - 390 * scale) / 2
+    height = s.height / scale
+    offset = (height - 844) / 2
+    layers.forEach(({ node, x, y, h }) =>
+      node.set({
+        height: h || height,
+        x: left + x * scale,
+        y: h ? (offset + y) * scale : 0,
+        scaleX: scale,
+        scaleY: scale,
+      }),
+    )
+    dirty = true
+    lastIdle = 0
+  }
+  function paint(layer: typeof base, draw: (b: Brush) => void, bg = false) {
+    const { node, b, x, y, h, density } = layer,
+      c = b.c
+    c.save()
+    c.setTransform(density, 0, 0, density, 0, 0)
+    c.clearRect(0, 0, 390, height)
+    if (bg) b.backdrop(height)
+    c.translate(-x, h ? -y : offset)
+    draw(b)
+    c.restore()
+    node.paint()
+  }
+  function drawIdle(now: number) {
+    paint(idle, (b) => b.idle(now))
+    if (!lastIdle) paint(dragon, (b) => b.img('dragon', 283, 144, 95, 79))
+    dragon.node.y = (offset + dragon.y + 3 * Math.sin(now / 1600)) * scale
+    lastIdle = now || 1
+  }
+  function open(next: Menu) {
+    if (next === 'home') {
+      game.atHome = true
+      game.persist()
+    }
+    menu = next
+    dirty = true
+    if (next === 'levels') page = Math.floor((game.unlocked(mode) - 1) / 10)
+  }
+  function start(m: Mode, n: number) {
+    warningUntil = 0
+    game.start(m, n)
+    move = undefined
+    hint = Date.now() + 300
+    open('')
+  }
+  function dialog(b: Brush) {
+    const { run: r, progress } = game
+    buttons = []
+    if (!menu) return
+    if (menu === 'home') {
+      b.img('settings', 351, 144, 35)
+      buttons.push({ x: 351, y: 144, w: 48, h: 48, action: () => open('settings') })
+      b.text('打书改书', 175, 252, 40, '#ffe29b')
+      b.img('seal', 284, 252, 40, 78)
+      for (const [i, char] of [...'布拉斯'].entries()) b.text(char, 284, 237 + i * 15, 13)
+      b.text('点击兽决 · 全红成书', 195, 308, 15)
+      for (const [i, m] of (['classic', 'challenge'] as const).entries()) {
+        const y = 480 + i * 102
+        b.img(m, 195, y, 258, 86)
+        b.text(i ? '挑战模式' : '经典模式', 195, y - 9, 22)
+        b.text(i ? '7–16 技能 · 100 关' : '第 ' + game.unlocked(m) + ' 关 · 共 30 关', 195, y + 15, 12)
+        buttons.push({
+          x: 195,
+          y,
+          w: 245,
+          h: 82,
+          action: () => {
+            mode = m
+            open('levels')
+          },
+        })
+      }
+      return
+    }
+    b.c.fillStyle = '#0b071caf'
+    b.c.fillRect(0, -offset, 390, height)
+    b.panel('board', 14, 142, 362, 560, 96, 96, 96, 0.55)
+    function button(label: string, x: number, y: number, w: number, action?: () => void) {
+      b.panel('pill', x - w / 2, y - 23, w, 46)
+      b.text(label, x, y, 15, action ? '#ffdf92' : '#908593')
+      if (action) buttons.push({ x, y, w, h: 46, action })
+    }
+    const home = () => open('home'),
+      back = () => open(game.won ? 'victory' : '')
+    if (menu === 'restart' || menu === 'leave' || menu === 'clear') {
+      const reset = menu === 'clear',
+        leaving = menu === 'leave'
+      b.text(reset ? '清除本地数据？' : leaving ? '离开本局？' : '重新开始本局？', 195, 320, 23)
+      b.text(
+        reset ? '将删除 Leafer 版全部进度和设置，无法恢复。' : '当前灵宠、技能顺序和用书进度将重置。',
+        195,
+        380,
+        13,
+      )
+      button('取消', 122, 495, 132, () => (reset ? open('settings') : back()))
+      button('确认', 268, 495, 132, () => {
+        if (leaving) {
+          home()
+          return
+        }
+        if (reset) {
+          game.progress = { classic: {}, challenge: {}, sound: true }
+          audio.setEnabled(true)
+          start('classic', 1)
+        } else start(r.mode, r.stageIndex)
+      })
+    } else if (menu === 'levels') {
+      const list = stages[mode],
+        unlocked = game.unlocked(mode)
+      b.text(mode === 'classic' ? '经典模式' : '挑战 · 第 ' + (page + 1) + ' 大关', 195, 207, 21)
+      for (let i = 0; i < 10; i++) {
+        const n = page * 10 + i + 1,
+          record = progress[mode][n]
+        if (list[n - 1])
+          button(
+            '第 ' + n + ' 关' + (record?.perfect ? ' ★' : record ? ' ✓' : n > unlocked ? ' · 锁' : ''),
+            123 + (i % 2) * 144,
+            270 + Math.floor(i / 2) * 56,
+            135,
+            n <= unlocked ? () => start(mode, n) : undefined,
+          )
+      }
+      button(
+        '上一页',
+        110,
+        557,
+        116,
+        page
+          ? () => {
+              page--
+              dirty = true
+            }
+          : undefined,
+      )
+      button(
+        '下一页',
+        280,
+        557,
+        116,
+        (page + 1) * 10 < list.length
+          ? () => {
+              page++
+              dirty = true
+            }
+          : undefined,
+      )
+      button('返回', 195, 620, 150, home)
+    } else if (menu === 'settings') {
+      b.text('设置', 195, 235, 24)
+      button('音效 ' + (progress.sound ? '开' : '关'), 195, 320, 215, () => {
+        progress.sound = !progress.sound
+        audio.setEnabled(progress.sound)
+        game.persist()
+        dirty = true
+      })
+      if (!game.atHome) {
+        button('重新挑战', 195, 390, 215, () => open('restart'))
+        button('返回主页', 195, 460, 215, () => open('leave'))
+      }
+      button('清除本地数据', 195, 530, 215, () => open('clear'))
+      button(game.atHome ? '返回主页' : '继续游戏', 195, 608, 180, game.atHome ? home : back)
+    } else if (menu === 'info' && info) {
+      b.icon(info, 195, 250, 70)
+      b.text(info.name, 195, 315, 21)
+      const lines = (info.description || '').match(/.{1,19}/gu) || []
+      lines.slice(0, 10).forEach((s, i) => b.text(s, 195, 360 + i * 22, 13))
+      button('返回', 195, 620, 160, back)
+    } else if (menu === 'victory') {
+      b.img('hero', 195, 337, 171, 224)
+      b.text(game.perfect ? '完美通关' : '全红通关', 195, 207, 26, '#ffe098')
+      b.text('本局用书 ' + r.usedBooks + '   ·   最佳 ' + game.best, 195, 473, 16)
+      if (stages[r.mode][r.stageIndex]) button('下一关', 195, 527, 220, () => start(r.mode, r.stageIndex + 1))
+      button('再来一次', 125, 602, 136, () => start(r.mode, r.stageIndex))
+      button('返回主页', 265, 602, 136, home)
+    }
+  }
+  function tap(x: number, y: number) {
+    audio.unlock()
+    if (menu) {
+      const btn = buttons.find((b) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2)
+      if (btn) {
+        audio.play('click')
+        btn.action()
+        buttons = []
+      }
+      return
+    }
+    if (move && (!finished || move.win)) return
+    if (move) {
+      move = undefined
+      tileDirty = true
+      for (const { node, x } of layers) node.x = left + x * scale
+    }
+    if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
+      const i = Math.floor((x - 16) / 121)
+      if ((x - 16) % 121 > 116) return
+      move = game.play(i)
+      if (move) {
+        warningUntil = 0
+        audio.play('card')
+        started = Date.now()
+        landed = hit = finished = false
+        dirty = true
+        hint = Infinity
+      }
+      return
+    }
+    if (y > 596 && y < 630 && x > 277 && x < 378) {
+      audio.play('click')
+      game.reroll()
+      hint = Date.now() + 300
+      dirty = true
+    } else if (y > 105 && y < 176 && x < 68) open('leave')
+    else if (y > 105 && y < 176 && x > 320) open('settings')
+    else {
+      info = game.run.pet.find((s, i) => Math.abs(cell(i).x - x) < 24 && Math.abs(cell(i).y - y) < 22)
+      if (info) open('info')
+    }
+  }
+  scene.on(PointerEvent.TAP, (e) => tap((e.x - left) / scale, e.y / scale - offset))
+  function frame() {
+    const now = Date.now(),
+      age = now - started
+    if (dirty) {
+      paint(
+        base,
+        (b) => {
+          if (!game.atHome) b.board(game)
+        },
+        true,
+      )
+      for (const l of [idle, dragon, tiles]) l.node.visible = !game.atHome
+      overlay.node.visible = !!menu
+      if (game.atHome) lastIdle = 0
+      paint(overlay, dialog)
+      dirty = false
+      tileDirty = true
+    }
+    if (menu) {
+      if (!game.atHome && tileDirty) {
+        paint(tiles, (b) => skills(b, game))
+        drawIdle(now)
+        tileDirty = false
+      }
+      return
+    }
+    if (now - lastIdle >= 33 && (!host.reduced || !lastIdle)) {
+      drawIdle(host.reduced ? 0 : now)
+    }
+    if (move) {
+      const m = move,
+        clock = timing(m),
+        end = host.reduced ? 180 : clock.end,
+        at = host.reduced ? 0 : clock.hit
+      if (!landed && age >= (host.reduced ? 0 : flight)) {
+        const { primary, cycle } = m.result
+        audio.play(primary === 'cover' ? 'cover' : primary === 'jump' ? 'jump' : 'insert')
+        if (cycle) audio.play('cycle', { delay: 0.18 })
+        landed = true
+      }
+      if (!hit && age >= at) {
+        hit = true
+        if (m.success) audio.play('success', { combo: game.run.combo })
+      }
+      if (!finished && age >= end) {
+        finished = true
+        hint = now + 300
+        if (m.win)
+          audio.play('victory', { perfect: game.perfect, final: !stages[game.run.mode][game.run.stageIndex] })
+        else if (m.result.lost.tier === 'sp') {
+          audio.play('specialLost')
+          warning = '特殊技能「' + m.result.lost.name + '」已被顶掉'
+          warningUntil = now + 1600
+        }
+      }
+      const shake =
+        game.run.combo >= 3 && !host.reduced && hit
+          ? Math.max(0, 1 - (age - at) / 420) * Math.sin((age - at) / 16) * 4
+          : 0
+      for (const { node, x } of layers) node.x = left + (x + shake) * scale
+      if (m.win && age >= end + (host.reduced ? 70 : victory)) {
+        move = undefined
+        open('victory')
+      } else if (!m.win && finished && (host.reduced || !m.success || age >= at + 960)) move = undefined
+      tileDirty = true
+    }
+    if (warningUntil && now >= warningUntil) {
+      warningUntil = 0
+      tileDirty = true
+    }
+    if (tileDirty || (hint > 0 && now >= hint)) {
+      paint(tiles, (b) => {
+        skills(b, game, host.reduced ? undefined : move, age)
+        if (now >= hint) b.hints(game, now - hint)
+        if (warningUntil) {
+          b.panel('pill', 62, 300, 266, 40)
+          b.text(warning, 195, 320, 13, '#ffb598')
+        }
+        if (move && !host.reduced) {
+          const { hit, end } = timing(move)
+          if (move.success && age >= hit) success(b, move, game.run.combo, age - hit)
+          if (move.win && age >= end) celebrate(b, age - end)
+        }
+      })
+      tileDirty = false
+      if (now >= hint + 360) hint = -Infinity
+    }
+  }
+  resize()
+  hint = Date.now() + 300
+  function tick() {
+    frame()
+    scene.nextRender(tick)
+  }
+  tick()
+  return resize
+}

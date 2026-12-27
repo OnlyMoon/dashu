@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <link rel="icon" href="assets/favicon.svg" />
+  <title>打书改书布拉斯 · Leafer Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: #100f25;
+      color: #ffe9af;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #game {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+    }
+    #loading {
+      position: absolute;
+      inset: 45% 0;
+      text-align: center;
+    }
+  </style>
+  <div id="game"></div>
+  <div id="loading">正在加载灵宠…</div>
+  <script src="leafer/dist/web.js"></script>
+</html>

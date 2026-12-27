@@ -1,0 +1,50 @@
+import { useCanvas } from '@leafer-game/miniapp'
+import { launch } from './main'
+declare const miniAPI: any
+const api = miniAPI,
+  view = api.createCanvas(),
+  key = 'dashu:leafer:v1'
+useCanvas('canvas', {
+  createOffscreenCanvas: (options: object) =>
+    api.createOffscreenCanvas?.(options) ?? api.createOffScreenCanvas?.(options) ?? api.createCanvas(),
+  getSystemInfoSync: () => api.getSystemInfoSync(),
+  onWindowResize: (fn: Function) => api.onWindowResize?.(fn),
+  offWindowResize: (fn: Function) => api.offWindowResize?.(fn),
+})
+// The existing synthesizer discovers Web Audio lazily, at the first tap.
+if (!globalThis.AudioContext && api.createWebAudioContext) {
+  Object.defineProperty(globalThis, 'AudioContext', {
+    configurable: true,
+    value: function () {
+      return api.createWebAudioContext()
+    },
+  })
+}
+const eventer = { receiveEvent: (_: unknown) => {} }
+launch({
+  view,
+  eventer,
+  image: () => api.createImage(),
+  size: () => {
+    const { windowWidth: width, windowHeight: height, pixelRatio: ratio } = api.getSystemInfoSync()
+    return { width, height, ratio }
+  },
+  read: () => api.getStorageSync(key),
+  write: (value) => api.setStorageSync(key, value),
+})
+  .then((resize) => {
+    api.onWindowResize?.(resize)
+    for (const name of ['Start', 'Move', 'End', 'Cancel']) {
+      api['onTouch' + name]?.((e: any) => {
+        const points = (list: any[] = []) =>
+          list.map((t) => ({ ...t, x: t.x ?? t.clientX, y: t.y ?? t.clientY }))
+        eventer.receiveEvent({
+          ...e,
+          type: 'touch' + name.toLowerCase(),
+          touches: points(e.touches),
+          changedTouches: points(e.changedTouches),
+        })
+      })
+    }
+  })
+  .catch(console.error)
