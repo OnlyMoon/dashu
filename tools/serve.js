@@ -62,7 +62,9 @@ const server = http.createServer((req, res) => {
 
   if (pathname.endsWith('/')) pathname += 'index.html';
   const filePath = path.resolve(root, '.' + pathname);
-  if (filePath !== root && !filePath.startsWith(root + path.sep)) {
+  const segments = path.relative(root, filePath).split(path.sep);
+  if ((filePath !== root && !filePath.startsWith(root + path.sep)) ||
+      segments.some(segment => segment.startsWith('.'))) {
     send(res, 403, 'Forbidden', { 'Content-Type': 'text/plain; charset=utf-8' });
     return;
   }
