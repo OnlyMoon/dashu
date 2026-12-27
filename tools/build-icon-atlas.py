@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack the 170 skill icons into one WebP sprite atlas.
 
-Input : vendor/cbg/skill-icons.js (40x40 JPEG data URIs keyed by skill name)
+Input : assets/icons/skill-sheet.png (HD sheet), vendor/cbg/skill-icons.js (names)
 Output: assets/icons/skill-atlas.webp
         generated/icon-atlas.json (layout + name -> atlas index)
 
@@ -10,8 +10,6 @@ so preloading needs one request/decode instead of 170 data URIs.
 """
 from __future__ import annotations
 
-import base64
-import io
 import json
 import re
 from pathlib import Path
@@ -20,23 +18,25 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "vendor" / "cbg" / "skill-icons.js"
+SHEET = ROOT / "assets" / "icons" / "skill-sheet.png"
 OUT_IMAGE = ROOT / "assets" / "icons" / "skill-atlas.webp"
 OUT_META = ROOT / "generated" / "icon-atlas.json"
 URL = "assets/icons/skill-atlas.webp"
 
-TILE = 40
-GAP = 1
-PADDING = 1
+TILE = 90
+PADDING = 2
+GAP = 2 * PADDING
 COLUMNS = 17
 EXPECTED = 170
-QUALITY = 85
+QUALITY = 94
+
+# Measured seams of the supplied sheet. The rows aren't exactly equally spaced.
+X = [0, 97, 193, 289, 385, 481, 577, 673, 769, 866, 962, 1058, 1154, 1251, 1347, 1443, 1539, 1635]
+Y = [0, 97, 194, 289, 384, 480, 576, 672, 765, 860, 962]
 
 ICON_RE = re.compile(r'"([^"]+)"\s*:\s*"data:image/jpeg;base64,([^"]+)"')
 
 # 可选覆盖表：按技能名替换对应格的图标。
-# 2026-12-18 按用户要求，高级必杀 / 高级偷袭 / 高级连击 / 高级强力 /
-# 高级吸血 / 高级夜战 / 高级防御 已从即梦重绘版还原为 vendor/cbg 原图，
-# 因此当前保持为空；以后如需再次接入自定义图标，再按 "技能名": 源图 填入。
 OVERRIDES: dict[str, Path] = {}
 
 
@@ -64,9 +64,12 @@ def main() -> None:
     height = PADDING * 2 + rows * TILE + (rows - 1) * GAP
     atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
 
-    decoded_bytes = 0
+    sheet = Image.open(SHEET).convert("RGBA")
+    if sheet.size != (X[-1], Y[-1]) or (len(X)-1, len(Y)-1) != (COLUMNS, rows):
+        raise SystemExit("check the HD sheet dimensions and seam coordinates")
     override_count = 0
-    for index, (name, encoded) in enumerate(entries):
+    for index, name in enumerate(names):
+        row, col = divmod(index, COLUMNS)
         override_path = OVERRIDES.get(name)
         if override_path is not None:
             try:
@@ -79,19 +82,20 @@ def main() -> None:
                 icon = icon.resize((TILE, TILE), Image.Resampling.LANCZOS)
             override_count += 1
         else:
-            raw = base64.b64decode(encoded)
-            decoded_bytes += len(raw)
-            try:
-                icon = Image.open(io.BytesIO(raw)).convert("RGBA")
-            except Exception as exc:  # pragma: no cover - diagnostic path
-                raise SystemExit(f"bad icon for {name}: {exc}") from exc
-        if icon.size != (TILE, TILE):
-            raise SystemExit(f"icon for {name} is {icon.size}, expected {(TILE, TILE)}")
-        col = index % COLUMNS
-        row = index // COLUMNS
+            left = (X[col] + X[col+1] - TILE) // 2
+            top = (Y[row] + Y[row+1] - TILE) // 2
+            icon = sheet.crop((left, top, left + TILE, top + TILE))
         x = PADDING + col * (TILE + GAP)
         y = PADDING + row * (TILE + GAP)
         atlas.paste(icon, (x, y))
+        # Extrude edge pixels into the gutter for fractional CSS scaling.
+        for offset in range(PADDING):
+            atlas.paste(icon.crop((0, 0, 1, TILE)), (x-1-offset, y))
+            atlas.paste(icon.crop((TILE-1, 0, TILE, TILE)), (x+TILE+offset, y))
+        for offset in range(PADDING):
+            for src_y, dst_y in ((y, y-1-offset), (y+TILE-1, y+TILE+offset)):
+                strip = atlas.crop((x-PADDING, src_y, x+TILE+PADDING, src_y+1))
+                atlas.paste(strip, (x-PADDING, dst_y))
 
     OUT_IMAGE.parent.mkdir(parents=True, exist_ok=True)
     atlas.save(OUT_IMAGE, "WEBP", quality=QUALITY, method=6)
@@ -107,7 +111,7 @@ def main() -> None:
         "height": height,
         "count": len(entries),
         "quality": QUALITY,
-        "source": "vendor/cbg/skill-icons.js",
+        "source": SHEET.relative_to(ROOT).as_posix(),
         "overrides": {
             name: str(path.relative_to(ROOT))
             for name, path in sorted(OVERRIDES.items())
@@ -118,7 +122,7 @@ def main() -> None:
 
     image_bytes = OUT_IMAGE.stat().st_size
     print(f"atlas: {OUT_IMAGE.relative_to(ROOT)} {width}x{height} {image_bytes} bytes "
-          f"(from {decoded_bytes} bytes of JPEG)")
+          f"(from {SHEET.name})")
     print(f"meta:  {OUT_META.relative_to(ROOT)} ({len(entries)} positions, "
           f"{override_count} overrides)")
 

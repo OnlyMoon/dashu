@@ -37,7 +37,7 @@
 - **胜利流光与神兽升级界面**：全红后不再立刻弹出结算，而是先锁住操作播放约 1.6 秒的全屏流光（旋转金芒、横扫光幕、交错光束、流萤与「神兽升级」徽章），流光结束后再弹出升级 / 胜利界面。界面顶部是本局被打书灵宠的神兽形态立绘（即梦文生图产物 `assets/beasts/shuling-awakened.webp`，保留浮空、光环与流萤动效，不再使用内联 SVG 逐部位动画）；下方照常展示通关、完美、用书统计，操作区只保留「下一关」按钮，不再提供重玩 / 返回按钮；最后一关没有下一关时操作区留空。开启“减少动态效果”时跳过全屏流光，神兽与升级界面改为静态展示。
 - **出牌与覆盖/插入演出**：点击兽决后，兽决从手牌飞向落点。插入·前推/后推时飞向新技能与其未被推动邻格之间的缝隙，新技能图标先以约 0.26 倍大小从缝里挤入，再在 0.46s 内放大占满格子；与此同时所有被推动的图标同时起步、同一时长滑向各自目标格，被顶技能也在同一刻碎裂，三者同起同落，不再先碎再推。覆盖（cover）时兽决直接飞向被顶技能格，目标碎裂后新技能以更大的冲击环、强闪、打书台网格震动和更重的落位砸入，冲击感强于插入。成功演出和连击飘字在插入完整落位后出现。
 - 通过 `cbg` 目录读取技能配置，生成到 `generated/cbg-skills.js`；170 个技能图标打包为单张 WebP 图集 `assets/icons/skill-atlas.webp`，技能数据只保存图集下标，全部本地加载、无 CDN 依赖。
-- **即梦素材落地**：主页 / 选关 / 对局底图换成文生图「三界书斋」场景；窗口、按钮、标题签、圆形按钮、进度胶囊、技能格、三档书卡与宝石徽记来自 `assets/ui/v2/` 的 16 件透明 UI 元件；对局灵宠头像与胜利「神兽升级」立绘来自 `assets/beasts/`。窗口、按钮、标题签、进度胶囊与数值条用 CSS `border-image` 九宫格缩放，不整张拉伸；窗口另派生了一张去掉四边中点纹样的九宫格框 `window-panel-9slice.webp`，窗口中心直接使用生成面板底色，不叠自定义渐变内衬。技能图标均为 cbg 原图（此前试产的 7 个高级即梦重绘图标已还原）。
+- **即梦素材落地**：主页 / 选关 / 对局底图换成文生图「三界书斋」场景；窗口、按钮、标题签、圆形按钮、进度胶囊、技能格、三档书卡与宝石徽记来自 `assets/ui/v2/` 的 16 件透明 UI 元件；对局灵宠头像与胜利「神兽升级」立绘来自 `assets/beasts/`。窗口、按钮、标题签、进度胶囊与数值条用 CSS `border-image` 九宫格缩放，不整张拉伸；窗口另派生了一张去掉四边中点纹样的九宫格框 `window-panel-9slice.webp`，窗口中心直接使用生成面板底色，不叠自定义渐变内衬。技能图标使用用户提供的高清徽章图集。
 - **进入预加载**：首次打开先显示加载页，预载运行时用到的全部图片（场景、WebP UI 元件与九宫格框、书灵兽立绘、技能图集），进度走完再进入主页 / 经典首关；素材加载失败或超时也不会卡死加载页。
 - 移动端适配；在 `prefers-reduced-motion` 下减少动效。
 
@@ -82,7 +82,7 @@ python3 art/prepare-game-assets.py   # 从 art/ 原图生成 assets/bg 与 asset
 
 ## 资源与加载
 
-- 技能图标：170 个技能图标合为一张 698×411 WebP 图集（列 17 / 行 10，格 40，1px 间隔与留白），全部来自 cbg 的 40×40 图标。`generated/icon-atlas.json` 保存 `技能名 → 图集下标`，页面用 CSS `background-position` 取格。预载时从 170 次图片 decode 降为 1 次。
+- 技能图标：170 个技能图标合为一张 1598×940 WebP 图集（17 列、10 行，每格 90×90，四周各 2px 防串色）。`generated/icon-atlas.json` 保存 `技能名 → 图集下标`，页面用 CSS `background-position` 取格。预载时从 170 次图片 decode 降为 1 次。
 - UI 与场景：`assets/ui/v2/elements/*.png` 是切割源图，运行时引用同名 `.webp`（quality 85）；场景底图改为 `assets/bg/sanjie-bookshop.webp`；书灵兽 WebP 按展示尺寸缩小（神兽高度 721px、头像 320px），PNG 回退保留。
 - 首屏总传输量从优化前约 4.4 MB 降到约 1.1 MB（本机 Playwright 实测，含 gzip 后的 JS/CSS）。
 - `tools/serve.js` 对 `.html/.css/.js/.json/.svg/.md/.txt` 响应做 gzip，并带 ETag；命中 `If-None-Match` 返回 304，`Cache-Control` 由 `no-store` 改为可复验的 `no-cache`。
@@ -106,12 +106,12 @@ python3 art/prepare-game-assets.py   # 从 art/ 原图生成 assets/bg 与 asset
 | `generated/icon-atlas.json` | 技能图标图集布局与 `技能名 → 下标` 映射（工具生成） |
 | `vendor/cbg/` | 从 `/home/ubuntu/workspace/cbg` 复制的图标与技能配置源文件 |
 | `assets/bg/sanjie-bookshop.webp` | 三界书斋场景底图（即梦文生图，1600×900） |
-| `assets/icons/skill-atlas.webp` | 170 个技能图标的单张 WebP 图集（698×411；全部来自 cbg 原图） |
+| `assets/icons/skill-atlas.webp` | 170 个技能图标的单张 WebP 图集（1598×940，来自高清重制图集） |
 | `assets/ui/v2/` | 16 件透明 UI 元件的 PNG 源图、WebP 运行时版与清单（窗口、按钮、标题签、技能格、书卡等），含去边饰的九宫格窗口框 |
 | `assets/beasts/` | 书灵兽神兽 / 基础形态立绘（透明 WebP + PNG 回退） |
 | `docs/screenshots/` | 即梦素材接入后的手机视口验证截图 |
 | `tests/rules.test.js` | 规则引擎与关卡配置单测 |
-| `tools/build-icon-atlas.py` | 从 `vendor/cbg/skill-icons.js` 生成技能图标 WebP 图集与映射 |
+| `tools/build-icon-atlas.py` | 按原技能顺序从 `assets/icons/skill-sheet.png` 生成 WebP 图集与映射 |
 | `tools/build-data.js` | 生成技能数据（含图集下标）和顺序表的构建脚本 |
 | `tools/serve.js` | 单文件 Node 静态服务器 |
 | `docs/PRD.md` | 产品需求文档 v0.10（历史修订 + v0.6–v0.10 当前规则摘要） |
@@ -135,7 +135,7 @@ python3 art/prepare-game-assets.py   # 从 art/ 原图生成 assets/bg 与 asset
 
 ## 数据来源与说明
 
-- 技能图标与全部技能说明来自 `/home/ubuntu/workspace/cbg/assets/skill-icons.js`、`/home/ubuntu/workspace/cbg/config/pet-skills.js`，已复制到 `vendor/cbg/` 并保留原始来源注释（图标来源 yzz.cn 召唤兽技能查询器）。
+- 原版技能图标与全部技能说明来自 `/home/ubuntu/workspace/cbg/assets/skill-icons.js`、`/home/ubuntu/workspace/cbg/config/pet-skills.js`，已复制到 `vendor/cbg/` 并保留原始来源注释（图标来源 yzz.cn 召唤兽技能查询器）。
 - 视觉素材来自即梦 / Seedream 文生图管线：三界书斋场景与书灵兽神兽形态为纯文生图，16 件 UI 元件由纯文生图整表本地切割，透明通道为本地处理；灵宠头像复用早期基础形态锚点 `art/shuling-anchor-v1/` 的产物（历史批次曾用参考图，本次未重新生成）。生成与落地记录见 `art/README.md`。
 - 技能顺序表、冲突表与概率属于本作游戏配置，依据玩家社区讨论整理，**不是网易官方内部公式**。
 - 高级兽决归类（物理 / 法术 / 辅助）与辅助型别（物理型 / 法术型 / 双型）依据官方技能说明与玩家社区攻宠 / 法宠 / 辅助口径整理，完整映射见 `config/book-categories.js`；同名技能在不同版本可能有差异，本作以当前 cbg 技能表为准。
@@ -153,7 +153,7 @@ python3 art/prepare-game-assets.py   # 从 art/ 原图生成 assets/bg 与 asset
 
 ## 本版边界 / 已知限制
 
-- 技能图标源文件为 40×40，界面中按最大 40px 显示，超过这个尺寸会虚。
+- 新版技能图标每格 90×90，详见 `assets/icons/README.md`。
 - 当前冲突跳位按“结算事件”处理：冲突对象跳到端位挤掉端位技能，随后技能仍按顺序表排列；不是永久位移。
 - 未实现认证 / 天赋技能、内丹 / 其他 / 进阶页签。
 - 手牌只有高级兽决（红书），红格不会因打书减少；失去特殊技能只影响完美通关标记，不会导致失败。

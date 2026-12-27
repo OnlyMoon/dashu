@@ -1295,7 +1295,7 @@ h4 {
   background-color: transparent;
   background-image: var(--skill-atlas-image, url("assets/icons/skill-atlas.webp"));
   background-repeat: no-repeat;
-  background-size: var(--skill-atlas-size-x, 1745%) var(--skill-atlas-size-y, 1027.5%);
+  background-size: var(--skill-atlas-size-x, 1775.5556%) var(--skill-atlas-size-y, 1044.4444%);
 }
 
 .special-goal-icon {
