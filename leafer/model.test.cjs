@@ -58,3 +58,26 @@ test('全部关卡的开局、抽书、结算和恢复', () => {
     }
   }
 })
+
+const shakeOut = join(__dirname, 'dist', 'shake.cjs')
+buildSync({ entryPoints: [join(__dirname, 'shake.ts')], bundle: true, platform: 'node', outfile: shakeOut })
+const { shake } = require(shakeOut)
+
+test('覆盖只震技能格，三连起独立叠加打书台横震，逐段匹配原版 CSS', () => {
+  const panel = [0, -1.5, 3, -4, 4, -4, 4, -4, 3, -1.5, 0]
+  const grid = [
+    [0, 0, 0],
+    [-1.33, 0.67, -0.067],
+    [2, -1, 0.08],
+    [-2.33, 1, -0.093],
+    [2.33, -0.67, 0.093],
+    [-2.33, 1, -0.093],
+  ]
+  panel.forEach((dx, i) => {
+    const [x, y, degrees] = grid[Math.min(i, 10 - i)]
+    assert.deepEqual(shake(i * 44, i * 42, 2), { panel: 0, x, y, degrees })
+    assert.deepEqual(shake(i * 44, i * 42, 3), { panel: dx, x, y, degrees })
+    assert.deepEqual(shake(-1, i * 42, 5), { panel: dx, x: 0, y: 0, degrees: 0 })
+  })
+  assert.deepEqual(shake(441, 421, 3), shake(-1, -1, 0))
+})

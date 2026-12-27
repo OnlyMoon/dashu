@@ -140,6 +140,14 @@ export class Brush {
     this.text(rules.bookCategoryLabels[r.attackType] + '流', 68, 367, 10)
     this.text('灵 宠', 68, 490, 13)
     this.text(s.n + ' 技能', 68, 506, 11)
+    this.panel('round', 16, 602, 86, 26, 105, 105, 0, 26 / 156)
+    this.text('第 ' + (r.usedBooks + 1) + ' 轮', 59, 615, 10)
+    this.panel('pill', 281, 602, 94, 26)
+    this.text('换一批', 328, 615, 11)
+    r.cards.forEach((s, i) => this.card(s, 74 + i * 121, 692))
+  }
+  skillPanel(game: Game) {
+    const { run: r, stage: s } = game, classic = r.mode === 'classic'
     this.panel('board', 131, 337, 247, 255, 96, 96, 96, 39 / 96)
     this.panel('pill', 152, 358, 59, 20)
     this.img('book', 165, 368, 13, 10)
@@ -150,15 +158,12 @@ export class Brush {
       369,
       10,
     )
+  }
+  slots() {
     for (let i = 0; i < 16; i++) {
       const p = cell(i)
       this.img('slot', p.x, p.y, 51, 47)
     }
-    this.panel('round', 16, 602, 86, 26, 105, 105, 0, 26 / 156)
-    this.text('第 ' + (r.usedBooks + 1) + ' 轮', 59, 615, 10)
-    this.panel('pill', 281, 602, 94, 26)
-    this.text('换一批', 328, 615, 11)
-    r.cards.forEach((s, i) => this.card(s, 74 + i * 121, 692))
   }
   hints(game: Game, t: number) {
     const { pet, cards } = game.run

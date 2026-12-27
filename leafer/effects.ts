@@ -121,24 +121,46 @@ export function success(b: Brush, m: Move, combo: number, age: number) {
   c.save()
   c.globalAlpha = clamp((960 - age) / 280)
   if (combo === 1) b.text('改书成功！', p.x, p.y - 34 - 18 * t, 14, '#ffdc71')
-  else {
-    c.translate(191, 450 - 34 * t)
-    const k = 1 + 0.18 * Math.sin(clamp(age / 240) * Math.PI)
-    c.scale(k, k)
-    c.lineWidth = 5
-    c.strokeStyle = '#511633'
-    c.font = 'italic 900 29px sans-serif'
-    c.textAlign = 'center'
-    const title = ['', '', 'GREAT!', 'EXCELLENT!', 'AMAZING!', 'UNBELIEVABLE!'][tier]
-    const g = c.createLinearGradient(0, -26, 0, 4)
-    g.addColorStop(0, '#fffbd8')
-    g.addColorStop(1, colors[tier])
-    c.fillStyle = g
-    c.strokeText(title, 0, 0)
-    c.fillText(title, 0, 0)
-    b.text('×' + combo + ' 连击', 0, 20, 20)
-  }
+  else comboTitle(c, combo, age)
   c.restore()
+}
+
+function comboTitle(c: CanvasRenderingContext2D, combo: number, age: number) {
+  const tier = Math.min(combo, 5) - 2
+  const title = ['GREAT!', 'EXCELLENT!', 'AMAZING!', 'UNBELIEVABLE!'][tier]
+  const accent = ['#ffb031', '#ff712d', '#ff3659', '#bc65ff'][tier]
+  const k = 1 + 0.18 * Math.sin(clamp(age / 240) * Math.PI)
+  c.translate(191, 405 - 34 * clamp(age / 700))
+  c.rotate(-0.075)
+  c.scale(k, k)
+  c.lineJoin = 'round'
+  c.textAlign = 'left'
+  c.textBaseline = 'alphabetic'
+  function stamp(text: string, x: number, y: number, size: number, color: string) {
+    c.font = 'italic 900 ' + size + 'px sans-serif'
+    const fill = c.createLinearGradient(0, y - size * 0.78, 0, y)
+    fill.addColorStop(0, '#fffef0')
+    fill.addColorStop(0.46, '#ffe895')
+    fill.addColorStop(0.5, color)
+    fill.addColorStop(1, '#fff0a6')
+    c.strokeStyle = '#2b0e2b'
+    c.lineWidth = size * 0.14 + 2
+    c.strokeText(text, x, y + 2)
+    c.strokeStyle = '#7c2418'
+    c.lineWidth = size * 0.09 + 1
+    c.strokeText(text, x, y)
+    c.fillStyle = fill
+    c.fillText(text, x, y)
+  }
+  const size = [26, 22, 24, 18][tier]
+  c.font = 'italic 900 ' + size + 'px sans-serif'
+  const width = c.measureText(title).width
+  c.font = 'italic 900 56px sans-serif'
+  const digits = c.measureText(String(combo)).width
+  const x = (digits - width) / 2
+  stamp(String(combo), x - digits - 6, 18, 56, accent)
+  stamp(title, x, -3, size, accent)
+  stamp('连击', x + 1, 17, 16, '#ffc344')
 }
 export function celebrate(b: Brush, age: number) {
   const c = b.c,

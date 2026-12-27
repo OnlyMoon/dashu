@@ -1,3 +1,4 @@
+import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
 import { Game, Mode, Move, Skill, stages, StoragePort } from './model'
 import { Brush, cell } from './draw'
@@ -41,9 +42,10 @@ export async function launch(host: Host) {
   const base = layer(),
     idle = layer(0, 345, 136, 140),
     dragon = layer(230, 95, 106, 100)
+  const panel = layer(128, 334, 254, 262)
   const tiles = layer(0, 0, 390, 0, Math.min(ratio, 1.35)),
     overlay = layer()
-  const layers = [base, idle, dragon, tiles, overlay]
+  const layers = [base, idle, dragon, panel, tiles, overlay]
   let scale = 1,
     height = 844,
     offset = 0,
@@ -264,7 +266,7 @@ export async function launch(host: Host) {
     if (move) {
       move = undefined
       tileDirty = true
-      for (const { node, x } of layers) node.x = left + x * scale
+      panel.node.x = left + panel.x * scale
     }
     if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
       const i = Math.floor((x - 16) / 121)
@@ -304,7 +306,9 @@ export async function launch(host: Host) {
         },
         true,
       )
-      for (const l of [idle, dragon, tiles]) l.node.visible = !game.atHome
+      for (const l of [idle, dragon, panel, tiles]) l.node.visible = !game.atHome
+      if (!game.atHome) paint(panel, (b) => b.skillPanel(game))
+      panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
       if (game.atHome) lastIdle = 0
       paint(overlay, dialog)
@@ -313,7 +317,10 @@ export async function launch(host: Host) {
     }
     if (menu) {
       if (!game.atHome && tileDirty) {
-        paint(tiles, (b) => skills(b, game))
+        paint(tiles, (b) => {
+          b.slots()
+          skills(b, game)
+        })
         drawIdle(now)
         tileDirty = false
       }
@@ -348,11 +355,6 @@ export async function launch(host: Host) {
           warningUntil = now + 1600
         }
       }
-      const shake =
-        game.run.combo >= 3 && !host.reduced && hit
-          ? Math.max(0, 1 - (age - at) / 420) * Math.sin((age - at) / 16) * 4
-          : 0
-      for (const { node, x } of layers) node.x = left + (x + shake) * scale
       if (m.win && age >= end + (host.reduced ? 70 : victory)) {
         move = undefined
         open('victory')
@@ -365,7 +367,21 @@ export async function launch(host: Host) {
     }
     if (tileDirty || (hint > 0 && now >= hint)) {
       paint(tiles, (b) => {
-        skills(b, game, host.reduced ? undefined : move, age)
+        const active = host.reduced ? undefined : move
+        const motion = shake(
+          active?.result.primary === 'cover' ? age - flight : -1,
+          active?.success ? age - timing(active).hit : -1,
+          game.run.combo,
+        )
+        // CSS pixels stay constant across viewport sizes. Only the skill grid rotates.
+        panel.node.x = left + panel.x * scale + motion.panel
+        b.c.save()
+        b.c.translate(254.5 + (motion.panel + motion.x) / scale, 477.5 + motion.y / scale)
+        b.c.rotate((motion.degrees * Math.PI) / 180)
+        b.c.translate(-254.5, -477.5)
+        b.slots()
+        skills(b, game, active, age)
+        b.c.restore()
         if (now >= hint) b.hints(game, now - hint)
         if (warningUntil) {
           b.panel('pill', 62, 300, 266, 40)
