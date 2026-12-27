@@ -18,7 +18,7 @@ export async function launch(host: Host) {
   const images = await load(host.image),
     game = new Game(host)
   const size = host.size(),
-    ratio = Math.min(size.ratio, 1.75)
+    ratio = size.ratio
   const scene = new Leafer({
     view: host.view,
     width: size.width,
@@ -43,7 +43,7 @@ export async function launch(host: Host) {
     idle = layer(0, 345, 136, 140),
     dragon = layer(230, 95, 106, 100)
   const panel = layer(128, 334, 254, 262)
-  const tiles = layer(0, 0, 390, 0, Math.min(ratio, 1.35)),
+  const tiles = layer(),
     overlay = layer()
   const layers = [base, idle, dragon, panel, tiles, overlay]
   let scale = 1,
@@ -74,15 +74,22 @@ export async function launch(host: Host) {
     left = (s.width - 390 * scale) / 2
     height = s.height / scale
     offset = (height - 844) / 2
-    layers.forEach(({ node, x, y, h }) =>
+    // Canvas nodes are drawn at their logical size and then scaled by `scale`.
+    // Match the device pixel density so layers stay as sharp as DOM/CSS content.
+    const density = ratio * scale
+    layers.forEach((layer) => {
+      const { node, x, y, h, b } = layer
+      layer.density = density
       node.set({
+        pixelRatio: density,
         height: h || height,
         x: left + x * scale,
         y: h ? (offset + y) * scale : 0,
         scaleX: scale,
         scaleY: scale,
-      }),
-    )
+      })
+      b.c = node.context as unknown as CanvasRenderingContext2D
+    })
     dirty = true
     lastIdle = 0
   }
