@@ -365,3 +365,57 @@ body::before { background: none; }
 @keyframes pet-float { to { transform:translateY(-5%); } }
 @keyframes light-pulse { to { filter:brightness(1.18); } }
 @keyframes light-hit { 35% { filter:brightness(1.52); } }
+
+/* Transparent artwork on the original combat layers. */
+.impact-flash::after, .success-flash::after {
+  content:"";
+  position:absolute;
+  left:var(--fx-x);
+  top:var(--fx-y);
+  translate:-50% -50%;
+  width:clamp(94px,28vw,166px);
+  aspect-ratio:1;
+  background:center / contain no-repeat url("assets/vfx/impact_flash.png");
+}
+.impact-flash.cover::after { width:clamp(140px,42vw,236px); }
+.success-flash::after { background-image:url("assets/vfx/gold_dust.png"); }
+.success-ring::before {
+  content:"";
+  position:absolute;
+  inset:-36%;
+  background:center / contain no-repeat url("assets/vfx/gold_ring.png");
+}
+.shatter-shard::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:center / contain no-repeat url("assets/vfx/blue_shards.png");
+  mix-blend-mode:screen;
+}
+.shatter-shard.quality-red::after { background-image:url("assets/vfx/red_shards.png"); }
+
+/* Leave the dynamic tier text and count legible between the two flares. */
+.combo-float {
+  --wing:url("assets/vfx/gold_dust.png");
+  --wing-size:clamp(52px,15vw,90px);
+}
+.combo-excellent { --wing:url("assets/vfx/gold_trail.png"); }
+.combo-amazing { --wing:url("assets/vfx/push_wave.png"); }
+.combo-unbelievable { --wing:url("assets/vfx/cycle_arcs.png"); }
+.combo-float::after, .combo-word::before {
+  content:"";
+  position:absolute;
+  top:45%;
+  width:var(--wing-size);
+  aspect-ratio:1;
+  background:var(--wing) center / contain no-repeat;
+  pointer-events:none;
+}
+.combo-float::after { right:98%; transform:translateY(-50%); }
+.combo-word::before { left:98%; transform:translateY(-50%) scaleX(-1); }
+@media (prefers-reduced-motion:no-preference) {
+  /* The court light-hit shorthand otherwise masks the original combo shake. */
+  .success-pulse .pet-main.success-shake {
+    animation:light-hit .65s ease-out, successShake .42s cubic-bezier(.36,.07,.19,.97) both;
+  }
+}
