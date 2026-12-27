@@ -100,7 +100,7 @@ body::before { background: none; }
 }
 /* The pill has 58px end caps on a 102px-high source. Stretch only the blank centre. */
 .game-screen .progress-section, .game-screen .panel-tag, .game-screen .special-goal:not(.lost),
-.game-screen .round-type, .game-screen .round-hint, .game-screen .book-card .book-meta .book-category {
+.game-screen .pet-type, .game-screen .round-reroll, .game-screen .round-hint, .game-screen .book-card .book-meta .book-category {
   background:none;
   border-image:url("assets/court/pill.png") 0 58 fill / 0 calc(var(--pill-h) * 58 / 102);
   height:var(--pill-h);
@@ -197,6 +197,16 @@ body::before { background: none; }
 }
 .pet-side .pet-name { top:61%; font-size:3.6cqw; }
 .pet-side .pet-count { top:72%; font-size:2.9cqw; }
+/* 流派牌固定在灵宠正上方，不再占用底部轮次行。 */
+.pet-side .pet-type {
+  position:absolute; left:50%; top:-14%; translate:-50% -50%;
+  z-index:3; display:flex; align-items:center; justify-content:center;
+  width:clamp(72px, 20cqw, 125px);
+  --pill-h:clamp(26px, 6.1cqw, 38px);
+  height:var(--pill-h); padding:0;
+  color:#fff3d6; font-size:clamp(10px, 2.58cqw, 15px); font-weight:800;
+  line-height:1; white-space:nowrap; pointer-events:none;
+}
 .pet-main {
   position:relative;
   padding:5.4cqw 4.6cqw 5.4cqw;
@@ -240,30 +250,76 @@ body::before { background: none; }
   right:-.7cqw; bottom:-.35cqw;
   padding:.1em .34em;
 }
+/* 新一手刷新后 1.5s 无操作：三张手牌缩小后，按技能顺序表落到 4×4 的缝隙里。 */
+.sort-hints { position:absolute; inset:0; z-index:4; pointer-events:none; }
+.sort-hint {
+  position:absolute; display:grid; place-items:center;
+  width:clamp(16px, 3.7cqw, 23px); aspect-ratio:1; padding:1px;
+  border:1px solid rgba(255,224,150,.95); border-radius:5px;
+  background:#120a1a;
+  box-shadow:0 0 11px rgba(255,176,64,.82), 0 2px 5px rgba(0,0,0,.55);
+  opacity:0; transform:translate(-50%,-50%) scale(.5); pointer-events:none;
+}
+.sort-hint-icon { display:block; width:100%; height:100%; border-radius:4px; }
+.sort-hint::before {
+  content:""; position:absolute; inset:-70%; z-index:-1; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,222,140,.85), rgba(255,170,60,.28) 45%, transparent 70%);
+  opacity:0; pointer-events:none;
+}
+.sort-hints.show .sort-hint { opacity:1; transform:translate(-50%,-50%); }
+@media (prefers-reduced-motion:no-preference) {
+  .sort-hints.show .sort-hint {
+    animation:sort-hint-splash .46s cubic-bezier(.16,.8,.28,1) both;
+    animation-delay:var(--hint-delay,0ms);
+  }
+  .sort-hints.show .sort-hint::before {
+    animation:sort-hint-burst .58s ease-out both;
+    animation-delay:var(--hint-delay,0ms);
+  }
+}
+@keyframes sort-hint-splash {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.16); filter:brightness(2.4); }
+  55% { opacity:1; transform:translate(-50%,-50%) scale(1.18); filter:brightness(1.35); }
+  100% { opacity:1; transform:translate(-50%,-50%) scale(1); filter:brightness(1); }
+}
+@keyframes sort-hint-burst {
+  0% { opacity:.95; transform:scale(.2); }
+  100% { opacity:0; transform:scale(1.9); }
+}
 
+/* 轮次行与手牌托盘同宽，两端等距。 */
+.game-screen { --tray-w:calc(3 * 29.86cqw + 2.4cqw); }
 /* Action row and real clickable cards, including the no-cards animation frame. */
 .game-screen.battle-log-hidden .round-line {
   position:relative; z-index:2;
   align-self:center; margin:0; padding:0; gap:0;
+  justify-content:space-between;
+  width:var(--tray-w);
   --round-h:clamp(32px,8.6cqw,49px);
   height:var(--round-h); min-height:0;
 }
-.round-line .round-pill, .round-line .round-type, .round-hint {
+.round-line .round-pill, .round-line .round-reroll, .round-hint {
   display:flex; align-items:center; justify-content:center;
   border-width:0; padding:0; font-size:clamp(10px,2.58cqw,15px);
   color:white; font-weight:700; line-height:1; white-space:nowrap;
   --pill-h:calc(var(--round-h) * .78);
-  width:20cqw;
 }
 .round-line .round-pill {
-  position:relative; z-index:1; color:#fff0b7; height:100%; width:22cqw;
-  margin-right:-3cqw; background:none;
-  border-image:url("assets/court/round.png") 0 105 fill / 0 calc(var(--round-h) * 105 / 156);
+  position:relative; z-index:1; color:#fff0b7; height:var(--pill-h); width:22cqw;
+  background:none;
+  border-image:url("assets/court/round.png") 0 105 fill / 0 calc(var(--pill-h) * 105 / 156);
 }
 .round-hint {
   width:42cqw; font-size:clamp(9px,2.42cqw,14px); color:#fff2d5;
 }
 .round-hint::before { background-image:url("assets/court/hand.png"); height:1.55em; }
+.round-reroll {
+  width:24cqw; height:var(--pill-h); min-height:0; padding:0;
+  background:none; color:#fff2d5; font-weight:700; cursor:pointer;
+}
+.round-reroll:enabled:hover { filter:brightness(1.12); }
+.round-reroll:enabled:active { filter:brightness(1.24); transform:translateY(1px); }
+.round-reroll:disabled { opacity:.45; cursor:default; }
 .game-screen .book-tray {
   margin:0 auto; gap:1.2cqw;
   grid-template-columns:repeat(3,var(--card-w));
@@ -323,6 +379,7 @@ body::before { background: none; }
     height:46cqh; margin:-1.7cqh 8.8% 0 6%;
   }
   .pet-panel .pet-side { flex-basis:33%; left:3.2cqw; bottom:1.2cqh; }
+  .pet-side .pet-type { top:0; }
   .pet-main {
     height:100%; display:flex; flex-direction:column;
     padding:3.6cqh 6cqw 3.9cqh;
@@ -337,10 +394,11 @@ body::before { background: none; }
   .game-screen .skill-cell .skill-icon { width:min(8.1cqw,6.65cqh,44px); }
   .game-screen.battle-log-hidden .round-line {
     margin-top:-3.4cqh; --round-h:6.9cqh;
+    width:calc(3 * min(23.5cqw, 22.14cqh) + 2.4cqw);
   }
   .round-line .round-pill { width:17cqw; }
-  .round-line .round-type { width:16cqw; }
   .round-hint { width:33cqw; font-size:2.24cqw; }
+  .round-reroll { width:22cqw; font-size:2.24cqw; }
   .game-screen .book-tray, .game-screen.battle-log-hidden:not(:has(.book-tray))::after {
     margin:-1.7cqh auto 0; --card-w:min(23.5cqw,22.14cqh);
   }
@@ -359,13 +417,16 @@ body::before { background: none; }
   .game-screen .book-tray, .game-screen.battle-log-hidden:not(:has(.book-tray))::after {
     --card-w:min(29.86cqw,22.14cqh);
   }
+  .game-screen.battle-log-hidden .round-line {
+    width:calc(3 * min(29.86cqw, 22.14cqh) + 2.4cqw);
+  }
   .book-card .book-meta { margin-top:6%; }
   .book-card .book-icon { width:min(10.6cqw,44px); }
   .book-card .book-tier, .book-card .book-category { font-size:max(9px,2.48cqw); }
   .book-card .book-name { font-size:max(10px,2.85cqw); }
   .round-line .round-pill { width:22cqw; }
-  .round-line .round-type { width:20cqw; }
   .round-hint { width:42cqw; font-size:clamp(9px,2.42cqw,14px); }
+  .round-reroll { width:24cqw; font-size:clamp(9px,2.42cqw,14px); }
 }
 @container (aspect-ratio < 16/25) {
   .game-top { margin-bottom:1cqh; }

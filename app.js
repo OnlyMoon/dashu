@@ -166,6 +166,7 @@
   const INSERT_START_SCALE = 0.26;
   const COVER_REVEAL_DELAY_MS = 70;
   const COVER_HOLD_MS = 400;
+  const SORT_HINT_DELAY_MS = 300;
 
   const ICONS = {
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -258,9 +259,9 @@
   function logoHtml() {
     return `
       <div class="home-logo-wrap">
-        <h1 class="logo-plaque" aria-label="改书 Blast">
-          <span class="logo-main" aria-hidden="true">改书</span>
-          <span class="logo-seal" aria-hidden="true">BLAST</span>
+        <h1 class="logo-plaque" aria-label="打书改书布拉斯">
+          <span class="logo-main" aria-hidden="true">打书改书</span>
+          <span class="logo-seal" aria-hidden="true">布拉斯</span>
         </h1>
         <p class="logo-sub">点击兽决 · 全红成书</p>
       </div>`;
@@ -627,6 +628,8 @@
   if (SFX) SFX.setEnabled(isSoundEnabled());
 
   let toastTimer = 0;
+  let sortHintTimer = 0;
+  let sortHintStartedAt = 0;
 
   function clearToast() {
     if (!toastRoot) return;
@@ -982,6 +985,7 @@
     state.history = [];
     state.specialNames = [];
     state.pendingAnimation = null;
+    cancelSortHints();
     clearRunSave();
     clearTransientFx();
   }
@@ -1156,7 +1160,7 @@
   }
 
   function enableCards() {
-    document.querySelectorAll('.book-card').forEach((btn) => {
+    document.querySelectorAll('.book-card, .round-reroll').forEach((btn) => {
       btn.disabled = false;
     });
   }
@@ -1192,6 +1196,7 @@
       playSfx('specialLost');
       showToast(`特殊技能${lostLabel || ''}已掉：仍可继续全红通关，但本局无法完美通关`);
     }
+    checkSortHintDue();
   }
 
   function recordVictory() {
@@ -1262,6 +1267,28 @@
       preservedSpecialNames,
       lostSpecialNames,
     };
+  }
+
+  function rerollCards() {
+    if (state.screen !== 'game' || state.busy || state.modal || !state.cards.length) return;
+    let nextCards = null;
+    try {
+      nextCards = engine.drawRound(state.pet, {
+        attackType: state.attackType,
+        excludeNames: state.cards.map((card) => card.name),
+      });
+    } catch (err) {
+      console.error(err);
+      showToast('兽决刷新失败，请重试');
+      return;
+    }
+    if (!nextCards || nextCards.length !== state.cards.length) {
+      showToast('没有可更换的兽决');
+      return;
+    }
+    state.cards = nextCards;
+    writeRunSave();
+    renderApp();
   }
 
   function applyCard(index) {
@@ -1350,6 +1377,7 @@
 
   function renderApp() {
     if (!root) return;
+    clearSortHintTimer();
     const oldScreen = root.querySelector('.screen');
     const keepGameScroll = Boolean(oldScreen && oldScreen.classList.contains('game-screen') && state.screen === 'game');
     const oldScrollTop = oldScreen ? oldScreen.scrollTop : 0;
@@ -1362,6 +1390,8 @@
     } else if (state.screen === 'game') {
       root.innerHTML = renderGame();
       playPetIdle();
+      layoutSortHints();
+      beginSortHintClock();
     }
     if (keepGameScroll) {
       const newScreen = root.querySelector('.screen');
@@ -1526,13 +1556,13 @@
     const quality = qualityOf(skill.tier);
     const sp = skill.tier === 'sp';
     const red = quality === 'red';
-    const badgeText = sp ? '超' : (red ? '红' : '蓝');
     const slotLabel = sp ? '超级格' : (red ? '红格' : '蓝格');
+    const badgeHtml = sp ? '<span class="skill-badge">超</span>' : '';
     const name = esc(skill.name);
     return `
       <div class="skill-cell filled quality-${quality}${sp ? ' sp' : ''}" role="img" data-name="${name}" data-index="${index}" data-quality="${quality}" data-sp="${sp ? '1' : '0'}" aria-label="${name}，${esc(tierLabel(skill.tier))}，${slotLabel}">
         ${atlasIconHtml(skill.icon, 'skill-icon')}
-        <span class="skill-badge">${badgeText}</span>
+        ${badgeHtml}
         ${sp ? '<span class="skill-star" aria-hidden="true">★</span>' : ''}
       </div>`;
   }
@@ -1638,6 +1668,127 @@
     return `<span class="special-goal${allPreserved ? '' : ' lost'}" title="${esc(title)}">${icons}<span class="special-goal-text">${esc(label)}</span></span>`;
   }
 
+  function sortHintInsertIndex(card, sortedPet) {
+    const rank = engine.rankOf(card.name);
+    return sortedPet.reduce((count, entry) => (
+      count + (engine.rankOf(entry.name) < rank ? 1 : 0)
+    ), 0);
+  }
+
+  function sortHintsHtml(cards, sortedPet) {
+    if (!cards.length) return '';
+    return cards.map((card, index) => {
+      const insert = sortHintInsertIndex(card, sortedPet);
+      return `<span class="sort-hint" data-insert="${insert}" data-index="${index}">${atlasIconHtml(card.icon, 'sort-hint-icon')}</span>`;
+    }).join('');
+  }
+
+  // 把三张手牌按技能顺序表插到当前 4×4 序列的缝隙位置；行末插入位挂在该行右侧边缘。
+  function layoutSortHints() {
+    if (!root) return;
+    const grid = root.querySelector('.skill-grid');
+    const overlay = grid ? grid.querySelector('.sort-hints') : null;
+    if (!grid || !overlay) return;
+    const cellEls = Array.from(grid.children).filter((node) => node.classList && node.classList.contains('skill-cell'));
+    if (cellEls.length < 16) return;
+    const tokens = Array.from(overlay.querySelectorAll('.sort-hint'));
+    if (!tokens.length) return;
+    const gridRect = grid.getBoundingClientRect();
+    const rects = cellEls.map((node) => node.getBoundingClientRect());
+    const rowGap = Math.max(2, rects[4].top - rects[0].bottom);
+    const groups = new Map();
+    for (const token of tokens) {
+      const raw = Number(token.dataset.insert);
+      const insert = Number.isFinite(raw) ? Math.max(0, Math.min(cellEls.length, Math.round(raw))) : 0;
+      if (!groups.has(insert)) groups.set(insert, []);
+      groups.get(insert).push(token);
+    }
+    for (const [insert, group] of groups) {
+      let x;
+      let y;
+      let axis;
+      if (insert <= 0) {
+        const first = rects[0];
+        x = first.left;
+        y = first.top + first.height / 2;
+        axis = 'y';
+      } else {
+        const prev = rects[Math.min(insert, rects.length) - 1];
+        if (insert % 4 === 0) {
+          // 行末插入位挂在上一行最后一格的右侧，不要沉到下一行的下边。
+          x = prev.right;
+          y = prev.top + prev.height / 2;
+          axis = 'y';
+        } else {
+          const next = insert < rects.length ? rects[insert] : null;
+          x = next ? (prev.right + next.left) / 2 : prev.right + rowGap / 2;
+          y = prev.top + prev.height / 2;
+          axis = 'y';
+        }
+      }
+      const size = Math.max(14, group[0].offsetWidth || 20);
+      const step = size * 0.84;
+      group.forEach((token, index) => {
+        const offset = (index - (group.length - 1) / 2) * step;
+        const px = axis === 'x' ? x + offset : x;
+        const py = axis === 'y' ? y + offset : y;
+        token.style.left = `${(px - gridRect.left).toFixed(2)}px`;
+        token.style.top = `${(py - gridRect.top).toFixed(2)}px`;
+        token.style.setProperty('--hint-delay', `${(Number(token.dataset.index) || 0) * 90}ms`);
+      });
+    }
+  }
+
+  function clearSortHintTimer() {
+    if (sortHintTimer) {
+      window.clearTimeout(sortHintTimer);
+      sortHintTimer = 0;
+    }
+  }
+
+  function cancelSortHints() {
+    clearSortHintTimer();
+    const overlay = root ? root.querySelector('.sort-hints') : null;
+    if (overlay) overlay.classList.remove('show');
+  }
+
+  function armSortHintTimer(delay) {
+    clearSortHintTimer();
+    sortHintTimer = window.setTimeout(() => {
+      sortHintTimer = 0;
+      checkSortHintDue();
+    }, Math.max(0, delay));
+  }
+
+  function checkSortHintDue() {
+    if (sortHintTimer) return;
+    if (state.screen !== 'game' || state.modal || !state.cards.length) return;
+    if (state.busy) return;
+    const elapsed = Date.now() - sortHintStartedAt;
+    if (elapsed < SORT_HINT_DELAY_MS) {
+      armSortHintTimer(SORT_HINT_DELAY_MS - elapsed);
+      return;
+    }
+    const overlay = root ? root.querySelector('.sort-hints') : null;
+    if (!overlay) return;
+    layoutSortHints();
+    overlay.classList.add('show');
+  }
+
+  function beginSortHintClock() {
+    cancelSortHints();
+    sortHintStartedAt = Date.now();
+    if (state.screen !== 'game' || state.modal || !state.cards.length) return;
+    armSortHintTimer(SORT_HINT_DELAY_MS);
+  }
+
+  function interruptPendingSortHint() {
+    if (state.screen !== 'game' || !state.cards.length || state.busy) return;
+    const overlay = root ? root.querySelector('.sort-hints') : null;
+    if (overlay && overlay.classList.contains('show')) return;
+    clearSortHintTimer();
+  }
+
   function renderGame() {
     const pet = engine.sortPet(state.pet);
     const n = pet.length;
@@ -1673,15 +1824,17 @@
       : '';
 
     const hasCurrentRound = state.cards.length > 0;
+    const sortHints = hasCurrentRound ? sortHintsHtml(state.cards, pet) : '';
     const roundNo = state.usedBooks + 1;
     const roundPill = hasCurrentRound ? `第 ${roundNo} 轮` : '本局完成';
     const attackTypeText = attackTypeLabel(state.attackType);
     const attackTypeChip = attackTypeText
-      ? `<span class="round-type type-${state.attackType}">${esc(attackTypeText)}</span>`
+      ? `<span class="pet-type type-${state.attackType}" title="本局流派">${esc(attackTypeText)}</span>`
       : '';
-    const roundHint = hasCurrentRound
-      ? '点击一张红书立即打入'
-      : (isClassic ? (n === 4 ? '四红达成' : '全红达成') : '全红改书成功');
+    const roundHint = isClassic ? (n === 4 ? '四红达成' : '全红达成') : '全红改书成功';
+    const roundAction = hasCurrentRound
+      ? `<button type="button" class="round-reroll" data-action="reroll-cards" aria-label="换一批兽决"${state.busy ? ' disabled' : ''}>换一批</button>`
+      : `<span class="round-hint">${roundHint}</span>`;
 
     return `
       <div class="screen game-screen${SHOW_BATTLE_LOG ? '' : ' battle-log-hidden'}">
@@ -1721,6 +1874,7 @@
 
         <section class="pet-panel" aria-label="灵宠打书台">
           <div class="pet-side">
+            ${attackTypeChip}
             ${petPortraitHtml()}
             <span class="pet-name">灵宠</span>
             <span class="pet-count">${n} 技能</span>
@@ -1732,6 +1886,7 @@
             </div>
             <div class="skill-grid" role="group" aria-label="灵宠技能格">
               ${cells.join('')}
+              <div class="sort-hints" aria-hidden="true">${sortHints}</div>
             </div>
           </div>
         </section>
@@ -1740,8 +1895,7 @@
 
         <div class="round-line">
           <span class="round-pill">${roundPill}</span>
-          ${attackTypeChip}
-          <span class="round-hint">${roundHint}</span>
+          ${roundAction}
         </div>
 
         ${hasCurrentRound ? `<section class="book-tray" aria-label="待用红书">${cards}</section>` : ''}
@@ -2414,6 +2568,7 @@
 
     if (state.busy) return;
     unlockAudio();
+    cancelSortHints();
 
     if (action === 'toggle-sound') {
       toggleSound(el);
@@ -2475,6 +2630,9 @@
         applyCard(index);
         break;
       }
+      case 'reroll-cards':
+        rerollCards();
+        break;
       case 'confirm-primary':
         handleConfirmAction();
         break;
@@ -2653,6 +2811,11 @@
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
   document.addEventListener('keydown', unlockAudio, { capture: true });
+  document.addEventListener('pointerdown', interruptPendingSortHint, { capture: true, passive: true });
+  document.addEventListener('keydown', interruptPendingSortHint, { capture: true });
+  window.addEventListener('resize', () => {
+    if (state.screen === 'game') layoutSortHints();
+  });
 
   const preloadStart = Promise.resolve()
     .then(preloadGameAssets)

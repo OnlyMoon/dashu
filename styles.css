@@ -1,5 +1,5 @@
 /* ============================================================
-   改书 Blast — 样式
+   打书改书布拉斯 — 样式
    木纹 + 墨蓝打书台 + 青玉 / 朱砂 / 鎏金
    ============================================================ */
 
@@ -204,7 +204,7 @@ h4 {
   align-items: center;
   justify-content: center;
   min-width: 200px;
-  padding: 10px 28px 14px;
+  padding: 10px 50px 14px 28px;
   border: 2px solid #c88b3f;
   border-radius: 16px;
   background: linear-gradient(180deg, #7a2a19 0%, #4a140d 65%, #38100a 100%);
@@ -217,7 +217,7 @@ h4 {
 .loading-main {
   display: block;
   font-family: var(--font-display);
-  font-size: clamp(52px, 14vw, 68px);
+  font-size: clamp(34px, 9.5vw, 48px);
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.06em;
@@ -241,7 +241,7 @@ h4 {
   border-radius: 3px;
   background: linear-gradient(180deg, #b52d22, #6e1311);
   color: #ffe8b0;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-display);
   font-size: 9px;
   font-weight: 700;
   line-height: 1;
@@ -1326,6 +1326,7 @@ h4 {
 }
 
 .skill-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(4px, 1.2vw, 6px);
@@ -1400,14 +1401,6 @@ h4 {
   font-weight: 800;
   line-height: 1.2;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
-}
-
-.quality-red .skill-badge {
-  background: rgba(180, 45, 38, 0.94);
-}
-
-.quality-blue .skill-badge {
-  background: rgba(39, 86, 123, 0.95);
 }
 
 .skill-star {
@@ -3403,8 +3396,9 @@ body::before {
   position: relative;
   z-index: 1;
   display: block;
-  font-size: clamp(50px, 15vw, 76px);
+  font-size: clamp(34px, 11vw, 52px);
   line-height: 0.95;
+  letter-spacing: 0.02em;
   color: #ffdc6a;
   -webkit-text-stroke: 1.5px #6b1f08;
   text-shadow:
@@ -3415,8 +3409,8 @@ body::before {
 
 .logo-seal {
   position: absolute;
-  right: 12%;
-  bottom: 9%;
+  right: 6%;
+  bottom: 8%;
   z-index: 2;
   display: inline-flex;
   align-items: center;
@@ -3426,8 +3420,8 @@ body::before {
   border-radius: 3px;
   background: linear-gradient(180deg, #b52d22, #6e1311);
   color: #ffe8b0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(6px, 1.9vw, 9px);
+  font-family: var(--font-display);
+  font-size: clamp(8px, 2.2vw, 11px);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -4477,7 +4471,7 @@ body::before {
   }
 
   .logo-main {
-    font-size: clamp(60px, 18vw, 82px);
+    font-size: clamp(30px, 9.5vw, 46px);
   }
 
   .logo-sub {

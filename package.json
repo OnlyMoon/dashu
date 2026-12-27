@@ -2,7 +2,7 @@
   "name": "gaishu-blast",
   "version": "0.5.0",
   "private": true,
-  "description": "改书 Blast：梦幻西游式点击打书小游戏",
+  "description": "打书改书布拉斯：国风点击打书小游戏",
   "scripts": {
     "build:atlas": "python3 tools/build-icon-atlas.py",
     "build:data": "python3 tools/build-icon-atlas.py && node tools/build-data.js",

@@ -303,6 +303,29 @@ test('drawRound: three unique high red books, none already on the pet', () => {
   }
 });
 
+test('drawRound: excludeNames keeps a rerolled hand disjoint from the previous batch', () => {
+  for (const [attackType, stagePos] of [['physical', 0], ['spell', 1]]) {
+    const e = makeEngine({ rng: fixedRng(0.42) });
+    const stage = stageData.challenge[stagePos];
+    const pet = e.createChallengePet(stage.n, {
+      specialCount: stage.specials,
+      coreHigh: stage.coreHigh,
+      attackType,
+    });
+    const previous = e.drawRound(pet, { attackType });
+    const previousNames = new Set(previous.map((card) => card.name));
+    const cards = e.drawRound(pet, {
+      attackType,
+      excludeNames: Array.from(previousNames),
+    });
+    assert.equal(cards.length, 3);
+    assert.equal(new Set(cards.map((card) => card.name)).size, 3);
+    for (const card of cards) {
+      assert.ok(!previousNames.has(card.name), `${card.name} should not repeat a previous card`);
+    }
+  }
+});
+
 test('drawRound: one attack type per run, at least two attack books per hand', () => {
   for (const [attackType, stagePos] of [['physical', 0], ['spell', 1]]) {
     const e = makeEngine({ rng: fixedRng(0.42) });

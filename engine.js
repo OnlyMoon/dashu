@@ -1,5 +1,5 @@
 /*
- * 改书 Blast 规则引擎（纯逻辑，无 DOM 依赖）
+ * 打书改书布拉斯 规则引擎（纯逻辑，无 DOM 依赖）
  *
  * 模型是依据玩家社区讨论整理的玩法实现：
  * - 技能按顺序表排列；
@@ -357,6 +357,13 @@
         ? opts.attackType
         : ruleConfig.defaultAttackType;
       const attackType = normalizeAttackType(requestedAttackType, 'physical');
+      const excludeNames = new Set();
+      if (Array.isArray(opts.excludeNames)) {
+        for (const item of opts.excludeNames) {
+          const name = typeof item === 'string' ? item : item && item.name;
+          if (name) excludeNames.add(name);
+        }
+      }
       const minAttackCards = Math.max(
         0,
         Math.min(
@@ -378,6 +385,7 @@
         }
       }
       const pool = cardPool(allowedTiers, petNames).filter((name) => {
+        if (excludeNames.has(name)) return false;
         if (blockedByGroup.has(name)) return false;
         const category = highCategoryOf(name);
         if (category === null) return true;

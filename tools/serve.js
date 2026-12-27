@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * 改书 Blast 静态服务器（无第三方依赖）。
+ * 打书改书布拉斯 静态服务器（无第三方依赖）。
  * 用法：node tools/serve.js [port]
  */
 'use strict';
@@ -125,6 +125,6 @@ server.on('error', (err) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`改书 Blast listening on http://${host}:${port}`);
+  console.log(`打书改书布拉斯 listening on http://${host}:${port}`);
   console.log(`root: ${root}`);
 });
