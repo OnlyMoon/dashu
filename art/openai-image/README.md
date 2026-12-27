@@ -1,28 +1,21 @@
-# OpenAI Image 游戏美术管线 v0.1
-独立于即梦，不修改游戏。官方 Image API： https://developers.openai.com/api/docs/guides/image-generation 。默认 gpt-image-2.6-flare 快速迭代，正式可选 gpt-image-2.6-sunburst。API 与 ChatGPT 订阅独立计费，不保证与聊天生图完全相同。遵循 AGENTS.md 合批；默认文生图，只有用户明确授权才使用 --reference。不要将 API key 写入文件或日志。
+# OpenAI Image 游戏美术管线 v0.2（订阅优先）
+默认 subscription：不调用 API、不需要 API Key、不读取 ChatGPT 登录凭证。通过 ChatGPT 对话内生图或当前 Codex 环境明确支持的内置生图工具生成原图，再导入。CLI 不会自动调用 ChatGPT 订阅生图；若没有内置工具，人工传递 PNG。订阅额度以实际账户为准。API 模式仅显式选择时使用。
 ## 安装
-从仓库根目录执行：
+Python 3.10+，订阅模式只需 Pillow：python -m pip install Pillow
+## 订阅工作流（仓库根目录）
 ```sh
-python -m venv art/openai-image/.venv
-source art/openai-image/.venv/bin/activate
-python -m pip install -r art/openai-image/requirements.txt
-```
-Windows PowerShell 激活路径为 art/openai-image/.venv/Scripts/Activate.ps1。通过本机安全环境变量配置 OPENAI_API_KEY；可设置 OPENAI_IMAGE_MODEL。
-## 预览与执行
-```sh
-python art/openai-image/pipeline.py generate --out art/openai-image/runs/test --only ui_frames --dry-run
 python art/openai-image/pipeline.py generate --out art/openai-image/runs/test --only ui_frames --execute
-python art/openai-image/pipeline.py generate --out art/openai-image/runs/final --only vfx_textures --model gpt-image-2.6-sunburst --quality high --execute
 ```
-默认不请求API，必须 --execute；默认最多一次请求，整批六项需显式 --max-calls 6。每项一张图，禁止逐个小图调用。不同运行使用新目录，避免覆盖。失败不自动重试付费请求。请求记录、原图、裁切PNG及SHA256清单保留在 runs 中。可使用 --jobs 自定义JSON，--only 可重复。
-## 审核与发布
-人工检查原图网格是否准确、图标有无裁切、透明通道、材质、风格、文字污染、帧连续性。AI 不保证严格网格或连续帧；错误必须重生成或手工修整。透明检测仅检查是否存在非不透明像素，不代表完整抠图合格。当前仅固定网格裁切、等比缩放、透明补边，不包含自动抠图或九宫格检测。
+输出 ui_frames/task.json 与 prompt.txt；把提示词交给内置生图工具，一次生成整张合批图。保留原始 PNG，不能用截图替代。遵循 AGENTS.md 默认文生图，参考图仅用户明确授权后使用。
 ```sh
+python art/openai-image/pipeline.py import --out art/openai-image/runs/test --only ui_frames --source /path/to/original.png --execute
 python art/openai-image/pipeline.py approve --run art/openai-image/runs/test/ui_frames --out art/purple-fantasy/production --execute
 python art/openai-image/pipeline.py atlas --run art/purple-fantasy/production/ui_frames --out art/purple-fantasy/production/atlases/ui_frames --execute
 ```
-approve 是人工确认动作，不是自动视觉审核。图集采用简单横排与透明间距，输出 atlas.json 坐标。正式游戏资源仅在审核后提交。不得将原型SVG当成最终素材。参考图须另行放入 reference/；本管线未附原始聊天图片。
-## Codex 工作流
-先读取 art/purple-fantasy 两份设计文档。先生成一个 UI 合批测试，截图对照目标，再生成背景、卡框、VFX纹理、蓝红破碎帧。按需要扩展 jobs（技能图标、灵宠分层、通关金龙、循环序列帧）。保留左宠物右4×4及三卡布局，真实技能结算以 engine.js 为准。生成素材不是自动完成界面接入；需程序实现粒子路径、混合模式、动画调度和真机验收。
+导入校验 PNG、透明通道、非空格，固定网格裁切、等比缩放透明补边、SHA256 清单。人工检查风格、网格、边缘、透明度、帧连续性后才 approve。若原图无透明通道，先人工修整或重新生成；无自动抠图。禁止用概念 SVG 替代正式素材。每次返工使用新 run 目录。runs 默认 gitignore；仅审核后的 production 素材入库。默认不执行写入，需 --execute。--dry-run 预演。
+## Codex
+先检查环境是否有官方内置生图工具；有则使用，不得假定存在。没有则输出 prompt.txt 并等待用户提供原图。不要模拟网页、提取 cookie/token 或调用未经授权的接口。不要自动切换到 API。任务包含背景、UI框、兽诀框、VFX纹理、蓝红破碎帧。先单批审核再扩展。保持灵宠位置、4×4、三卡及引擎规则。按实际截图验收。
+## API 备用（仅用户明确选择）
+安装 requirements.txt，配置 OPENAI_API_KEY，使用 --mode api --execute；模型与参数需按官方文档及账号权限核对。默认最多一次请求，更多需显式 --max-calls。订阅不抵扣 API 费用。
 ## 状态
-初版代码，未在真实API账号执行验证；需要有效API key、模型权限、网络和最新版SDK。未产生付费调用或正式图片。
+v0.2 初版尚未端到端验证。没有发起生图请求，没有生成正式素材。原始聊天图片仍需单独归档。
