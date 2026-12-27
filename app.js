@@ -179,33 +179,23 @@
     chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
   };
 
-  // Idle uses five columns for exact 25% steps. Attack uses the original four.
-  // Align the paw contact in frame 8 to the existing flight, without delaying play.
   function petPortraitHtml() {
     return '<span class="pet-portrait beast-frames" aria-hidden="true"></span>';
   }
 
-  function playPetFrames(attack) {
+  function playPetIdle() {
     const pet = root.querySelector('.beast-frames');
     if (!pet || !pet.animate || prefersReducedMotion()) return;
-    const duration = attack ? CARD_FLIGHT_MS + 380 : 1680;
-    pet.classList.toggle('attacking', attack);
-    const count = attack ? 12 : 24;
-    const columns = attack ? 4 : 5;
-    const frames = Array.from({length:count}, (_, i) => {
-      const row = Math.floor(i/columns);
-      const time = i <= 7 ? CARD_FLIGHT_MS * i / 7 : CARD_FLIGHT_MS + (i-7)*76;
-      return {
-        backgroundPosition: (i%columns)*100/(columns-1) + '% ' + row*20 + '%',
-        easing:'steps(1,end)',
-        offset:attack ? time/duration : i/count,
-      };
-    });
-    frames.push({...frames[count-1],offset:1});
-    const action = pet.animate(frames,{duration,iterations:attack ? 1 : Infinity});
-    if (attack) action.onfinish = () => {
-      if (pet.isConnected) playPetFrames(false);
-    };
+    const duration = 1680;
+    const frames = Array.from({length:24}, (_, i) => ({
+      backgroundPosition: (i%6)*20 + '% ' + Math.floor(i/6)*100/3 + '%',
+      easing:'steps(1,end)',
+      offset:i/24,
+    }));
+    frames.push({...frames[23],offset:1});
+    const idle = pet.animate(frames,{duration,iterations:Infinity});
+    // Keep the idle cycle continuous when a book redraws the board.
+    idle.currentTime = document.timeline.currentTime % duration;
   }
 
   // 胜利界面的神兽：即梦纯文生图产物（art/20261217-172116-fd09bf）。
@@ -1358,7 +1348,7 @@
       root.innerHTML = renderStageList();
     } else if (state.screen === 'game') {
       root.innerHTML = renderGame();
-      playPetFrames(Boolean(state.pendingAnimation && state.pendingAnimation.blueKnocked));
+      playPetIdle();
     }
     if (keepGameScroll) {
       const newScreen = root.querySelector('.screen');
@@ -2543,8 +2533,7 @@
     urls.add('assets/court/palace.jpg');
     const beastExt = supportsWebp() ? 'webp' : 'png';
     urls.add(`assets/beasts/shuling-awakened.${beastExt}`);
-    urls.add('assets/court/beast-frames.png');
-    urls.add('assets/court/beast-idle.webp');
+    urls.add('assets/court/fox-idle.webp');
     if (ICON_ATLAS && ICON_ATLAS.url) urls.add(ICON_ATLAS.url);
     return Array.from(urls);
   }
