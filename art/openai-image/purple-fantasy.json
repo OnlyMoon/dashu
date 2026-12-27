@@ -1,0 +1,129 @@
+{
+  "style": "Premium Chinese xianxia mobile game art, purple celestial palace, restrained antique gold, carved metal and jade, refined painterly 3D material, crisp mobile readability. No text, no watermark, no mock UI unless requested. Match reference material and palette if supplied. Preserve pet identity. For sheets use exact equal cells in row-major order, generous internal padding, no overlapping or labels, true alpha outside each object.",
+  "jobs": [
+    {
+      "id": "background",
+      "size": "1024x1536",
+      "background": "opaque",
+      "prompt": "Portrait night celestial palace background, subdued central contrast, no UI or characters."
+    },
+    {
+      "id": "ui_frames",
+      "grid": [
+        3,
+        2
+      ],
+      "names": [
+        "blue_slot",
+        "red_slot",
+        "purple_slot",
+        "empty_slot",
+        "gold_panel",
+        "pet_platform"
+      ],
+      "target": [
+        256,
+        256
+      ],
+      "prompt": "3 columns 2 rows: sapphire skill frame, ruby skill frame, amethyst skill frame, dark empty slot, antique gold panel, elliptical gold magic pet platform. Empty interiors for frames."
+    },
+    {
+      "id": "book_cards",
+      "grid": [
+        3,
+        1
+      ],
+      "size": "1536x1024",
+      "names": [
+        "blue_book",
+        "red_book",
+        "purple_book"
+      ],
+      "target": [
+        512,
+        768
+      ],
+      "prompt": "Three equally spaced vertical empty ornate book card frames, blue sapphire, crimson ruby, purple amethyst respectively; no text."
+    },
+    {
+      "id": "vfx_textures",
+      "grid": [
+        3,
+        3
+      ],
+      "names": [
+        "gold_trail",
+        "blue_shards",
+        "red_shards",
+        "gold_ring",
+        "cycle_arcs",
+        "purple_arc",
+        "gold_dust",
+        "push_wave",
+        "impact_flash"
+      ],
+      "target": [
+        256,
+        256
+      ],
+      "blend": "add",
+      "prompt": "Nine isolated luminous game VFX textures in exact 3x3 grid, row major: gold comet trail, blue ice fragments, ruby fragments, gold shockwave ring, purple crimson double vortex arcs, purple lightning arc, gold stardust, gold directional push wave, white gold impact flash. True transparent background, no black backdrop."
+    },
+    {
+      "id": "blue_shatter_frames",
+      "grid": [
+        4,
+        3
+      ],
+      "names": [
+        "blue_00",
+        "blue_01",
+        "blue_02",
+        "blue_03",
+        "blue_04",
+        "blue_05",
+        "blue_06",
+        "blue_07",
+        "blue_08",
+        "blue_09",
+        "blue_10",
+        "blue_11"
+      ],
+      "target": [
+        256,
+        256
+      ],
+      "prompt": "12 sequential animation frames of a blue ice crystal impact shatter, exact 4 columns 3 rows, fixed center and scale, flash then outward fragments then fade, no text."
+    },
+    {
+      "id": "red_shatter_frames",
+      "grid": [
+        4,
+        4
+      ],
+      "names": [
+        "red_00",
+        "red_01",
+        "red_02",
+        "red_03",
+        "red_04",
+        "red_05",
+        "red_06",
+        "red_07",
+        "red_08",
+        "red_09",
+        "red_10",
+        "red_11",
+        "red_12",
+        "red_13",
+        "red_14",
+        "red_15"
+      ],
+      "target": [
+        256,
+        256
+      ],
+      "prompt": "16 sequential animation frames of crimson ruby cracking and fragments falling, exact 4x4 grid, fixed center and scale, no text."
+    }
+  ]
+}
