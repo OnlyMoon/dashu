@@ -1,0 +1,167 @@
+import { Brush, cell, clamp, mix } from './draw'
+import { Game, stages } from './model'
+
+export const victory = 2300
+const ease = (t: number) => 1 - (1 - clamp(t)) ** 3
+
+// Keep controls inside the shortest 680-unit viewport. Coordinates are shared with hit testing.
+export function actions(game: Game) {
+  const { mode, stageIndex } = game.run
+  const final = !stages[mode][stageIndex]
+  const replay = { id: 'retry', label: '再来一次', x: final ? 195 : 267, y: 726, w: 110, h: 42 }
+  return [
+    { id: final ? 'home' : 'next', label: final ? '返回主页' : '下一关', x: 195, y: 664, w: 211, h: 56 },
+    ...(final ? [] : [{ id: 'home', label: '返回主页', x: 123, y: 726, w: 110, h: 42 }]),
+    replay,
+  ]
+}
+
+function headline(b: Brush, game: Game, t: number) {
+  const c = b.c,
+    r = game.run
+  c.save()
+  c.globalAlpha = clamp(t * 3)
+  c.translate(195, 146 - 12 * ease(t))
+  const zoom = 1 + 0.28 * (1 - ease(t))
+  c.scale(zoom, zoom)
+  const mode = r.mode === 'classic' ? '经典' : '挑战'
+  b.text(mode + '  ·  第 ' + r.stageIndex + ' 关', 0, -35, 13, '#ffe7be')
+  c.font = '900 41px "STKaiti", "KaiTi", serif'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.lineJoin = 'round'
+  const title = game.perfect ? '完美通关' : '全红通关'
+  const ink = c.createLinearGradient(0, -20, 0, 24)
+  ink.addColorStop(0, '#fffde8')
+  ink.addColorStop(0.42, '#ffeb9f')
+  ink.addColorStop(0.76, '#f6a642')
+  ink.addColorStop(1, '#fff7be')
+  c.strokeStyle = '#451538'
+  c.lineWidth = 5
+  c.strokeText(title, 0, 5)
+  c.shadowColor = '#fe9c3c'
+  c.shadowBlur = 10
+  c.fillStyle = ink
+  c.fillText(title, 0, 3)
+  for (const side of [-1, 1]) {
+    c.save()
+    c.scale(side, 1)
+    c.fillRect(101, 2, 48, 1)
+    c.translate(111, 2)
+    c.rotate(Math.PI / 4)
+    c.fillRect(-4, -4, 8, 8)
+    c.restore()
+  }
+  c.restore()
+}
+
+function results(b: Brush, game: Game, t: number) {
+  const { run: r } = game
+  const c = b.c
+  c.save()
+  c.globalAlpha = clamp(t * 2)
+  c.translate(0, 24 * (1 - ease(t)))
+  const count = r.pet.filter((s) => s.tier === 'sp').length
+  const stats = [
+    ['本局用书', r.usedBooks],
+    ['最佳用书', game.best],
+    r.mode === 'classic'
+      ? ['全红技能', r.pet.length + '/' + r.pet.length]
+      : ['保留特殊', count + '/' + r.specialNames.length],
+  ]
+  for (const y of [546, 617]) {
+    const line = c.createLinearGradient(20, y, 370, y)
+    line.addColorStop(0, 'rgba(255,198,93,0)')
+    line.addColorStop(0.5, '#ffe4a4')
+    line.addColorStop(1, 'rgba(255,198,93,0)')
+    c.fillStyle = line
+    c.fillRect(20, y, 350, 1)
+  }
+  stats.forEach(([label, value], i) => {
+    const x = 83 + i * 112
+    if (i) {
+      c.fillStyle = '#8e674d'
+      c.fillRect(x - 56, 564, 1, 36)
+    }
+    b.text(label, x, 565, 12, '#f1d9ce')
+    b.text(value, x, 593, 24, i ? '#fff1c4' : '#ffcb5e')
+  })
+  c.globalAlpha = clamp((t - 0.3) / 0.7)
+  for (const { label, x, y, w, h } of actions(game)) {
+    const primary = y === 664
+    if (primary) b.img('challenge', x, y, w + 16, h + 14)
+    else b.panel('pill', x - w / 2, y - 18, w, 36)
+    b.text(label, x, y, primary ? 21 : 13, primary ? '#fff1c5' : '#ffe2af')
+  }
+  c.restore()
+}
+
+// The incoming skills follow quadratic arcs from their actual final slots into the open book.
+function gather(b: Brush, game: Game, age: number) {
+  const c = b.c,
+    pet = game.run.pet
+  pet.forEach((s, i) => {
+    const t = clamp((age - 290 - (i * 400) / pet.length) / 720)
+    if (!t || t === 1) return
+    const from = cell(i),
+      arc = 4 * t * (1 - t)
+    const side = i % 4 < 2 ? -1 : 1
+    const x = mix(from.x, 192, t) + arc * side * (i % 2 ? 106 : 124)
+    const y = mix(from.y, 483, t) - arc * (90 + (i % 4) * 15)
+    c.save()
+    c.globalAlpha = clamp(t * 6) * clamp((1 - t) * 6)
+    b.img('gold_dust', x, y, 94)
+    b.icon(s, x, y, 38 * (1 - t * t))
+    c.restore()
+  })
+}
+
+export function victoryScene(b: Brush, game: Game, height: number, age = victory) {
+  const c = b.c,
+    top = (844 - height) / 2
+  const reveal = clamp((age - 340) / 450)
+  if (reveal > 0) {
+    c.save()
+    c.globalAlpha = reveal
+    c.fillStyle = '#100a23'
+    c.fillRect(0, top, 390, height)
+    b.img('ascension', 195, 332.5, 390, 585)
+    const shade = c.createLinearGradient(0, 40, 0, 625)
+    shade.addColorStop(0, '#100a23')
+    shade.addColorStop(0.13, 'rgba(16,10,35,0.24)')
+    shade.addColorStop(0.36, 'rgba(16,10,35,0)')
+    shade.addColorStop(0.73, 'rgba(16,10,35,0)')
+    shade.addColorStop(0.9, 'rgba(16,10,35,0.94)')
+    shade.addColorStop(1, '#100a23')
+    c.fillStyle = shade
+    c.fillRect(0, 40, 390, 585)
+    c.restore()
+  }
+  if (age < victory) {
+    gather(b, game, age)
+    if (age > 660 && age < 1780) {
+      c.save()
+      c.globalAlpha = clamp((age - 660) / 230) * clamp((1780 - age) / 250)
+      b.text('万 法 归 卷', 195, 598 - 18 * ease((age - 660) / 800), 25, '#ffdd88')
+      b.text(game.run.pet.length + ' 项技能  ·  全部点亮', 195, 621, 13, '#fff0d3')
+      c.restore()
+    }
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    const burst = clamp((age - 1020) / 900)
+    c.globalAlpha = Math.sin(Math.PI * burst)
+    b.img('impact_flash', 192, 483, 180 + 250 * burst, 136)
+    b.img('gold_ring', 192, 483, 60 + 490 * burst, 25 + 120 * burst)
+    for (let i = 0; i < 38; i++) {
+      const t = clamp((age - 650 - ((i * 73) % 600)) / 1040)
+      if (!t || t === 1) continue
+      const x = 192 + Math.cos(i * 2.4) * ease(t) * (82 + (i % 6) * 25)
+      const y = 483 - t * (120 + (i % 8) * 41)
+      c.globalAlpha = Math.sin(Math.PI * t)
+      b.img('impact_flash', x, y, 7 + (i % 5), 18)
+    }
+    c.restore()
+  }
+  if (age >= 1340) headline(b, game, (age - 1340) / 400)
+  if (age >= 1780) results(b, game, (age - 1780) / (victory - 1780))
+}

@@ -1,0 +1,19 @@
+{
+  "style": "Chinese fantasy game splash illustration.",
+  "jobs": [
+    {
+      "id": "ascension",
+      "size": "1024x1536",
+      "target": [
+        780,
+        1170
+      ],
+      "background": "opaque",
+      "prompt": "Edit the FIRST image as a precise local retouch of both forearms and hands only. Preserve the original smiling face, pose, angle, character, purple gown, background, dragon, book, sky and framing. It is essential to clearly show two HUMAN forearms and wrists wearing short white fluffy CAT PAW MITTEN GLOVES as accessories. On the left of the picture push the wide purple sleeve down towards the elbow so that a LONG, SLENDER BARE HUMAN FOREARM with warm peach skin is CLEARLY VISIBLE connecting sleeve to the raised gloved hand. Remove all fur from forearm. The glove has a very distinct narrow purple satin wristband with gold trim around the wrist; only the hand above the wristband has white fluffy fur and pink paw pads facing the viewer. At viewer right, again pull the sleeve back and show the bare peach HUMAN FOREARM and slim bare wrist leading diagonally down to a matching purple and gold cuff and a short white fluffy kitten-paw mitten resting on the pages of the book, rounded plush toes with tiny dark claw accents, no exposed fingers. Each glove covers only the hand. At least a full hand length of bare skin between sleeve and glove on both arms. The second image is a style guide solely for the rounded white furry glove tips. Keep the happy open-mouth smile, exact waving gesture, art style and 1024x1536 composition of image 1. No text."
+    }
+  ],
+  "references": [
+    "art/openai-image/runs/ascension/ascension/source.png",
+    "art/openai-image/runs/cat24/beast_idle/idle_01.png"
+  ]
+}

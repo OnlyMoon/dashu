@@ -4,8 +4,7 @@ import { Game, Move, Skill } from './model'
 export const flight = 230,
   push = 460,
   reveal = 70,
-  hold = 400,
-  victory = 1600
+  hold = 400
 export function timing(m: Move) {
   const cover = m.result.primary === 'cover'
   return { cover, hit: flight + (cover ? reveal : push), end: flight + (cover ? reveal + hold : push) }
@@ -161,20 +160,4 @@ function comboTitle(c: CanvasRenderingContext2D, combo: number, age: number) {
   stamp(String(combo), x - digits - 6, 18, 56, accent)
   stamp(title, x, -3, size, accent)
   stamp('连击', x + 1, 17, 16, '#ffc344')
-}
-export function celebrate(b: Brush, age: number) {
-  const c = b.c,
-    t = clamp(age / victory)
-  c.save()
-  c.globalCompositeOperation = 'lighter'
-  c.globalAlpha = Math.sin(t * Math.PI) * 0.85
-  c.translate(195, 420)
-  c.rotate(t * 2)
-  b.img('gold_ring', 0, 0, 240 + t * 660)
-  b.img('gold_dust', 0, 0, 580)
-  for (let i = 0; i < 22; i++) {
-    c.rotate(0.2856)
-    b.img('impact_flash', 0, ((t + i * 0.37) % 1) * 500, 16, 170)
-  }
-  c.restore()
 }

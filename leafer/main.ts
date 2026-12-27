@@ -2,7 +2,8 @@ import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
 import { Game, Mode, Move, Skill, stages, StoragePort } from './model'
 import { Brush, cell } from './draw'
-import { flight, timing, victory, skills, success, celebrate } from './effects'
+import { flight, timing, skills, success } from './effects'
+import { actions, victory, victoryScene } from './victory'
 import { load } from './assets'
 declare function require(path: string): any
 const audio = require('../sfx.js')
@@ -131,6 +132,15 @@ export async function launch(host: Host) {
     const { run: r, progress } = game
     buttons = []
     if (!menu) return
+    if (menu === 'victory') {
+      victoryScene(b, game, height)
+      buttons = actions(game).map((btn) => ({
+        ...btn,
+        action: () =>
+          btn.id === 'home' ? open('home') : start(r.mode, r.stageIndex + Number(btn.id === 'next')),
+      }))
+      return
+    }
     if (menu === 'home') {
       b.img('settings', 351, 144, 35)
       buttons.push({ x: 351, y: 144, w: 48, h: 48, action: () => open('settings') })
@@ -249,13 +259,6 @@ export async function launch(host: Host) {
       const lines = (info.description || '').match(/.{1,19}/gu) || []
       lines.slice(0, 10).forEach((s, i) => b.text(s, 195, 360 + i * 22, 13))
       button('返回', 195, 620, 160, back)
-    } else if (menu === 'victory') {
-      b.img('hero', 195, 337, 171, 224)
-      b.text(game.perfect ? '完美通关' : '全红通关', 195, 207, 26, '#ffe098')
-      b.text('本局用书 ' + r.usedBooks + '   ·   最佳 ' + game.best, 195, 473, 16)
-      if (stages[r.mode][r.stageIndex]) button('下一关', 195, 527, 220, () => start(r.mode, r.stageIndex + 1))
-      button('再来一次', 125, 602, 136, () => start(r.mode, r.stageIndex))
-      button('返回主页', 265, 602, 136, home)
     }
   }
   function tap(x: number, y: number) {
@@ -323,6 +326,7 @@ export async function launch(host: Host) {
       tileDirty = true
     }
     if (menu) {
+      if (menu === 'victory') return
       if (!game.atHome && tileDirty) {
         paint(tiles, (b) => {
           b.slots()
@@ -362,6 +366,12 @@ export async function launch(host: Host) {
           warningUntil = now + 1600
         }
       }
+      if (m.win && !host.reduced && age >= end && age < end + victory) {
+        overlay.node.visible = true
+        paint(overlay, (b) => victoryScene(b, game, height, age - end))
+        // Once the illustration is opaque, the board no longer needs to render.
+        if (age - end >= 790) return
+      }
       if (m.win && age >= end + (host.reduced ? 70 : victory)) {
         move = undefined
         open('victory')
@@ -395,9 +405,8 @@ export async function launch(host: Host) {
           b.text(warning, 195, 320, 13, '#ffb598')
         }
         if (move && !host.reduced) {
-          const { hit, end } = timing(move)
+          const { hit } = timing(move)
           if (move.success && age >= hit) success(b, move, game.run.combo, age - hit)
-          if (move.win && age >= end) celebrate(b, age - end)
         }
       })
       tileDirty = false
