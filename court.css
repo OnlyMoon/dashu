@@ -154,8 +154,14 @@ body::before { background: none; }
   background:url("assets/court/platform.png") center/contain no-repeat;
 }
 .pet-side .pet-portrait {
-  position:absolute; top:-5%; width:74%; height:auto; aspect-ratio:auto;
-  border:0; border-radius:0; background:none; box-shadow:none;
+  position:absolute; top:-14%; width:94%; height:auto; aspect-ratio:1;
+  border:0; border-radius:0; box-shadow:none;
+  background:url("assets/court/beast-idle.webp") 0 0 / 500% 600% no-repeat;
+}
+.pet-side .beast-frames:not(.attacking) { width:round(nearest, 94%, 1px); }
+.pet-side .pet-portrait.attacking {
+  background-image:url("assets/court/beast-frames.png");
+  background-size:400% 600%;
 }
 .pet-side .pet-name, .pet-side .pet-count {
   position:absolute; width:100%; color:#fff4d3; font-weight:800;
@@ -357,12 +363,12 @@ body::before { background: none; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .game-top::before { animation:dragon-drift 5s ease-in-out infinite alternate; }
-  .pet-side .pet-portrait { animation:pet-float 3.2s ease-in-out infinite alternate; }
+
   .pet-side::before, .progress-fill::after { animation:light-pulse 2s ease-in-out infinite alternate; }
   .success-pulse .pet-side::before, .success-pulse .pet-main { animation:light-hit .65s ease-out; }
 }
 @keyframes dragon-drift { to { transform:translate(-4%,-3%) rotate(-5deg); opacity:.8; } }
-@keyframes pet-float { to { transform:translateY(-5%); } }
+
 @keyframes light-pulse { to { filter:brightness(1.18); } }
 @keyframes light-hit { 35% { filter:brightness(1.52); } }
 
