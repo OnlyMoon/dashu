@@ -156,12 +156,40 @@ body::before { background: none; }
 .pet-side .pet-portrait {
   position:absolute; top:-14%; width:94%; height:auto; aspect-ratio:1;
   border:0; border-radius:0; box-shadow:none;
-  background:url("assets/court/fox-idle.webp") 0 0 / 600% 400% no-repeat;
+  background:none;
 }
 .pet-side .beast-frames {
   width:round(nearest, 94%, 1px);
-  transform-origin:50% 90%;
-  scale:1.12;
+  transform-origin:50% 94%;
+  top:-17%;
+  scale:1.02;
+}
+/* The root stays under the sash throughout the sway. */
+.cat-tail {
+  position:absolute;
+  left:0; top:14%; width:49%; aspect-ratio:4/5;
+  transform-origin:73% 91%;
+  background:url("assets/court/cat-tail.png") center / contain no-repeat;
+}
+/* Mask the original thin tail and keep the paws planted. */
+.beast-frames::after,
+.cat-body, .cat-body::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:url("assets/court/cat-idle.webp") 0 0 / 300% 100% no-repeat;
+}
+.cat-body {
+  transform-origin:50% 81%;
+  clip-path:polygon(43% 0, 100% 0, 100% 82%, 0 82%, 0 60%, 22% 60%,
+    31% 53%, 38% 50%, 43% 37%);
+}
+.cat-body::after {
+  background-position:var(--eye-frame, 0% 0%);
+  clip-path:ellipse(11% 4% at 70.5% 41.5%);
+}
+.beast-frames::after {
+  clip-path:inset(81% 0 0);
 }
 .pet-side .pet-name, .pet-side .pet-count {
   position:absolute; width:100%; color:#fff4d3; font-weight:800;

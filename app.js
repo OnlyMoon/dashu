@@ -180,22 +180,35 @@
   };
 
   function petPortraitHtml() {
-    return '<span class="pet-portrait beast-frames" aria-hidden="true"></span>';
+    return '<span class="pet-portrait beast-frames" aria-hidden="true"><span class="cat-tail"></span><span class="cat-body"></span></span>';
   }
 
   function playPetIdle() {
     const pet = root.querySelector('.beast-frames');
     if (!pet || !pet.animate || prefersReducedMotion()) return;
-    const duration = 1680;
-    const frames = Array.from({length:24}, (_, i) => ({
-      backgroundPosition: (i%6)*20 + '% ' + Math.floor(i/6)*100/3 + '%',
+    const duration = 2400;
+    // Hold the open pose and step through half-closed, closed and half-closed.
+    const frames = [0, 1355, 1425, 1495, 1565, duration].map((time, i) => ({
+      '--eye-frame': [0, 50, 100, 50, 0, 0][i] + '% 0%',
       easing:'steps(1,end)',
-      offset:i/24,
+      offset:time / duration,
     }));
-    frames.push({...frames[23],offset:1});
     const idle = pet.animate(frames,{duration,iterations:Infinity});
     // Keep the idle cycle continuous when a book redraws the board.
-    idle.currentTime = document.timeline.currentTime % duration;
+    const phase = document.timeline.currentTime % duration;
+    idle.currentTime = phase;
+    // Lift the chest and head together from just above the planted paws.
+    const breath = pet.querySelector('.cat-body').animate([
+      { transform:'scaleY(1)', easing:'ease-in-out' },
+      { transform:'scaleY(1.027)', offset:0.43, easing:'ease-in-out' },
+      { transform:'scaleY(1)' },
+    ], {duration, iterations:Infinity});
+    breath.currentTime = phase;
+    const tail = pet.querySelector('.cat-tail').animate([
+      { transform:'rotate(-3deg)' },
+      { transform:'rotate(3deg)' },
+    ], {duration:duration/2, direction:'alternate', easing:'ease-in-out', iterations:Infinity});
+    tail.currentTime = phase;
   }
 
   // 胜利界面的神兽：即梦纯文生图产物（art/20261217-172116-fd09bf）。
@@ -2533,7 +2546,8 @@
     urls.add('assets/court/palace.jpg');
     const beastExt = supportsWebp() ? 'webp' : 'png';
     urls.add(`assets/beasts/shuling-awakened.${beastExt}`);
-    urls.add('assets/court/fox-idle.webp');
+    urls.add('assets/court/cat-idle.webp');
+    urls.add('assets/court/cat-tail.png');
     if (ICON_ATLAS && ICON_ATLAS.url) urls.add(ICON_ATLAS.url);
     return Array.from(urls);
   }
