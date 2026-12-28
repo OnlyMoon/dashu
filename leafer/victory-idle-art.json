@@ -1,0 +1,22 @@
+{
+  "style": "Match ascension.webp exactly",
+  "jobs": [
+    {
+      "id": "idleplate",
+      "size": "1024x1536",
+      "target": [
+        780,
+        1170
+      ],
+      "background": "opaque",
+      "prompt": "Create a precise animation cleanup plate for the supplied game illustration. Preserve the exact original image at 2:3, framing, colors, dimensions, all linework, dragon, background, face, smile, hair, sleeves and open book. Make ONLY two very specific local edits. 1) On the viewer LEFT, erase the entire raised waving arm from the sleeve opening upwards, including the raised white paw, its gold wristband, and all peach skin of the raised forearm; inpaint the small area behind it with continuous flowing lavender hair and purple background palace. Leave the existing purple sleeve in place, with a dark purple empty opening. No replacement arm there. Preserve the other white glove touching the open book exactly. 2) Close both eyes in a happy blink with beautiful sweeping dark curved eyelashes and smiling closed eyelids. Preserve exact head location, face angle and open happy mouth. Everything else must stay perfectly registered to original image, no camera changes. No labels, no text."
+    }
+  ],
+  "references": [
+    "assets/court/ascension.webp"
+  ],
+  "crops": {
+    "arm": "246x305+106+420",
+    "blink": "168x80+338+498"
+  }
+}

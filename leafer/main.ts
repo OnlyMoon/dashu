@@ -1,3 +1,4 @@
+import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
 import { Game, Mode, Move, Skill, stages, StoragePort } from './model'
@@ -59,6 +60,7 @@ export async function launch(host: Host) {
     mode: Mode = 'classic',
     page = 0,
     info: Skill | undefined
+  let victoryStart = 0, lastVictoryFrame = 0
   let warningUntil = 0,
     warning = ''
   let move: Move | undefined,
@@ -117,6 +119,7 @@ export async function launch(host: Host) {
       game.atHome = true
       game.persist()
     }
+    if (next === 'victory') victoryStart = Date.now()
     menu = next
     dirty = true
     if (next === 'levels') page = Math.floor((game.unlocked(mode) - 1) / 10)
@@ -321,12 +324,25 @@ export async function launch(host: Host) {
       panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
       if (game.atHome) lastIdle = 0
-      paint(overlay, dialog)
+      if (menu === 'victory') {
+        // Cache the illustration, scores and buttons beneath the moving parts.
+        paint(base, dialog)
+        for (const l of [idle, dragon, panel, overlay]) l.node.visible = false
+        tiles.node.visible = !host.reduced
+        if (!victoryStart) victoryStart = now
+        lastVictoryFrame = 0
+      } else paint(overlay, dialog)
       dirty = false
       tileDirty = true
     }
     if (menu) {
-      if (menu === 'victory') return
+      if (menu === 'victory') {
+        if (!host.reduced && now - lastVictoryFrame >= 32) {
+          paint(tiles, (b) => victoryIdle(b, now - victoryStart))
+          lastVictoryFrame = now
+        }
+        return
+      }
       if (!game.atHome && tileDirty) {
         paint(tiles, (b) => {
           b.slots()

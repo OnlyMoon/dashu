@@ -3,6 +3,8 @@
   "cat": "assets/court/cat-idle.webp",
   "atlas": "assets/icons/skill-atlas.webp",
   "ascension": "assets/court/ascension.webp",
+  "armBack": "assets/court/arm-back.webp",
+  "blink": "assets/court/blink.webp",
   "back": "assets/court/back.png",
   "settings": "assets/court/settings.png",
   "dragon": "assets/court/dragon.png",
