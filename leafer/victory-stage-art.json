@@ -1,0 +1,11 @@
+{
+  "style": "Preserve original fantasy game painting in exact 2:3 registration.",
+  "jobs": [{
+    "id":"stage",
+    "size":"1024x1536",
+    "target":[780,1170],
+    "background":"opaque",
+    "prompt":"Create a background-only clean plate for layered animation. Remove the entire cat girl, all white hair, paws, clothing, open book and foreground ribbons. Continue violet night sky, distant lavender cloud banks, subtle star dust and misty gorge behind her. Keep the original long golden dragon, palace buildings and bridges in their exact positions. Empty dark purple negative space at center. No character or text."
+  }],
+  "references":["assets/court/ascension.webp"]
+}

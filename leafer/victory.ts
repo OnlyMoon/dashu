@@ -1,3 +1,4 @@
+import { portrait } from './victory-layers'
 import { Brush, cell, clamp, mix } from './draw'
 import { Game, stages } from './model'
 
@@ -116,7 +117,19 @@ function gather(b: Brush, game: Game, age: number) {
   })
 }
 
-export function victoryScene(b: Brush, game: Game, height: number, age = victory) {
+export function shadePortrait(c: CanvasRenderingContext2D) {
+  const shade = c.createLinearGradient(0, 40, 0, 625)
+  shade.addColorStop(0, '#100a23')
+  shade.addColorStop(0.13, 'rgba(16,10,35,0.24)')
+  shade.addColorStop(0.36, 'rgba(16,10,35,0)')
+  shade.addColorStop(0.73, 'rgba(16,10,35,0)')
+  shade.addColorStop(0.9, 'rgba(16,10,35,0.94)')
+  shade.addColorStop(1, '#100a23')
+  c.fillStyle = shade
+  c.fillRect(0, 40, 390, 585)
+}
+
+export function victoryScene(b: Brush, game: Game, height: number, age = victory, animated = false) {
   const c = b.c,
     top = (844 - height) / 2
   const reveal = clamp((age - 340) / 450)
@@ -125,16 +138,17 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
     c.globalAlpha = reveal
     c.fillStyle = '#100a23'
     c.fillRect(0, top, 390, height)
-    b.img('ascension', 195, 332.5, 390, 585)
-    const shade = c.createLinearGradient(0, 40, 0, 625)
-    shade.addColorStop(0, '#100a23')
-    shade.addColorStop(0.13, 'rgba(16,10,35,0.24)')
-    shade.addColorStop(0.36, 'rgba(16,10,35,0)')
-    shade.addColorStop(0.73, 'rgba(16,10,35,0)')
-    shade.addColorStop(0.9, 'rgba(16,10,35,0.94)')
-    shade.addColorStop(1, '#100a23')
-    c.fillStyle = shade
-    c.fillRect(0, 40, 390, 585)
+    b.img('victorySky', 195, 332.5, 390, 585)
+    c.save()
+    if (animated) {
+      // Only the lower, stationary part of the book sits behind the scores.
+      c.beginPath()
+      c.rect(0, 524, 390, 101)
+      c.clip()
+    }
+    portrait(b, 0)
+    c.restore()
+    shadePortrait(c)
     c.restore()
   }
   if (age < victory) {

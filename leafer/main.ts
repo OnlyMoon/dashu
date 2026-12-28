@@ -60,7 +60,7 @@ export async function launch(host: Host) {
     mode: Mode = 'classic',
     page = 0,
     info: Skill | undefined
-  let victoryStart = 0, lastVictoryFrame = 0
+  let victoryStart = 0, lastVictoryFrame = -Infinity
   let warningUntil = 0,
     warning = ''
   let move: Move | undefined,
@@ -136,7 +136,7 @@ export async function launch(host: Host) {
     buttons = []
     if (!menu) return
     if (menu === 'victory') {
-      victoryScene(b, game, height)
+      victoryScene(b, game, height, victory, !host.reduced)
       buttons = actions(game).map((btn) => ({
         ...btn,
         action: () =>
@@ -330,7 +330,7 @@ export async function launch(host: Host) {
         for (const l of [idle, dragon, panel, overlay]) l.node.visible = false
         tiles.node.visible = !host.reduced
         if (!victoryStart) victoryStart = now
-        lastVictoryFrame = 0
+        lastVictoryFrame = -Infinity
       } else paint(overlay, dialog)
       dirty = false
       tileDirty = true
