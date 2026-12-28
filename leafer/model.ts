@@ -45,11 +45,12 @@ export class Game {
   progress: Progress = { classic: {}, challenge: {}, sound: true }
   atHome = false
   private randomSpirit: 'cat' | 'phoenix' = 'cat'
-  constructor(private store: StoragePort, private cosmeticRandom = Math.random) {
+  constructor(private store: StoragePort, private cosmeticRandom = Math.random, homeOnFirstVisit = false) {
     try {
-      const raw = JSON.parse(store.read() || '{}')
+      const saved = store.read()
+      const raw = JSON.parse(saved || '{}')
       if (raw.progress?.classic && raw.progress?.challenge) this.progress = raw.progress
-      this.atHome = !!raw.home
+      this.atHome = saved ? !!raw.home : homeOnFirstVisit
       const run = save.normalize(raw.run, { skills, engine, getStage, rules })
       if (run) {
         this.run = run

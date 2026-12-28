@@ -20,7 +20,12 @@ for (const platform of ['wx', 'tt']) {
     await mkdir(dirname(dir + '/' + path), { recursive: true })
     await copyFile(path, dir + '/' + path)
   }
-  await writeFile(dir + '/game.json', JSON.stringify({ deviceOrientation: 'portrait' }))
+  // Keep the illustrated menus outside the mini-game main package.
+  await writeFile(dir + '/assets/moon/game.js', '// Artwork only.\n')
+  await writeFile(dir + '/game.json', JSON.stringify({
+    deviceOrientation: 'portrait',
+    subpackages: [{ name: 'moon', root: 'assets/moon/' }],
+  }))
   await writeFile(
     dir + '/' + (platform === 'wx' ? 'project' : 'project.tt') + '.config.json',
     JSON.stringify({

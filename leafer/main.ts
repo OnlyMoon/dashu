@@ -1,3 +1,4 @@
+import { MoonMenu } from './moon'
 import { spirit } from './spirits'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
@@ -16,10 +17,10 @@ export interface Host extends StoragePort {
   eventer?: object
   reduced?: boolean
 }
-type Menu = 'spirits' | 'home' | 'settings' | 'victory' | 'levels' | 'info' | 'restart' | 'leave' | 'clear' | ''
+type Menu = 'codex' | 'spirits' | 'home' | 'settings' | 'victory' | 'levels' | 'info' | 'restart' | 'leave' | 'clear' | ''
 export async function launch(host: Host) {
   const images = await load(host.image),
-    game = new Game(host)
+    game = new Game(host, Math.random, true)
   const size = host.size(),
     ratio = size.ratio
   const scene = new Leafer({
@@ -70,11 +71,24 @@ export async function launch(host: Host) {
     hit = false,
     finished = false
   let buttons: { x: number; y: number; w: number; h: number; action: () => void }[] = []
+  let noticeTimer: ReturnType<typeof setTimeout>
+  const moon = new MoonMenu((next) => {
+    moon.notice = ''
+    if (next === 'classic' || next === 'challenge') {
+      mode = next
+      open('levels')
+    } else open(next)
+  }, () => {
+    dirty = true
+    clearTimeout(noticeTimer)
+    if (moon.notice) noticeTimer = setTimeout(() => { moon.notice = ''; dirty = true }, 1500)
+  })
   audio.setEnabled(game.progress.sound)
   function resize() {
     const s = host.size()
     scene.resize({ width: s.width, height: s.height })
-    scale = Math.min(s.width / 390, s.height / 680, 1.6)
+    const menuHeight = menu === 'codex' ? 520 : menu === 'home' ? 680 : 0
+    scale = menuHeight ? Math.min(s.width / 390, s.height / menuHeight) : Math.min(s.width / 390, s.height / 680, 1.6)
     left = (s.width - 390 * scale) / 2
     height = s.height / scale
     offset = (height - 844) / 2
@@ -124,7 +138,9 @@ export async function launch(host: Host) {
       game.persist()
     }
     if (next === 'victory') victoryStart = Date.now()
+    const previous = menu
     menu = next
+    if ([previous, next].some((m) => m === 'home' || m === 'codex')) resize()
     dirty = true
     if (next === 'levels') page = Math.floor((game.unlocked(mode) - 1) / 10)
   }
@@ -149,29 +165,8 @@ export async function launch(host: Host) {
       }))
       return
     }
-    if (menu === 'home') {
-      b.img('settings', 351, 144, 35)
-      buttons.push({ x: 351, y: 144, w: 48, h: 48, action: () => open('settings') })
-      b.img('dragon', 195, 174, 124, 102)
-      b.text('打书改书', 195, 250, 44, '#ffe29b')
-      b.text('—   布 拉 斯   —', 195, 292, 16, '#ffdc94')
-      b.text('点击兽决 · 全红成书', 195, 331, 14)
-      for (const [i, m] of (['classic', 'challenge'] as const).entries()) {
-        const y = 480 + i * 102
-        b.courtButton(195, y, 256, 82, i === 0)
-        b.text(i ? '挑战模式' : '经典模式', 195, y - 10, 22, '#ffe5aa')
-        b.text(i ? '7–16 技能 · 100 关' : '第 ' + game.unlocked(m) + ' 关 · 共 30 关', 195, y + 15, 12)
-        buttons.push({
-          x: 195,
-          y,
-          w: 245,
-          h: 82,
-          action: () => {
-            mode = m
-            open('levels')
-          },
-        })
-      }
+    if (menu === 'home' || menu === 'codex') {
+      moon.draw(b, game, menu === 'codex', height, buttons)
       return
     }
     b.c.fillStyle = '#0b071caf'
@@ -354,7 +349,7 @@ export async function launch(host: Host) {
         (b) => {
           if (!game.atHome) b.board(game)
         },
-        true,
+        menu !== 'home' && menu !== 'codex',
       )
       for (const l of [idle, dragon, panel, tiles]) l.node.visible = !game.atHome
       if (!game.atHome) paint(panel, (b) => b.skillPanel(game))

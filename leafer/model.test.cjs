@@ -109,3 +109,59 @@ test('灵猫和神凰按局随机，手选、刷新和通关不重抽，流派�
   assert.equal(new Game(store, () => 0).spirit, 'cat')
   assert.equal(new Game(store, () => 1).spirit, 'cat')
 })
+
+test('首次进入主页，已开局存档直接续玩', () => {
+  const store = memory()
+  const game = new Game(store, () => 0.9, true)
+  assert.equal(game.atHome, true)
+  assert.equal(JSON.parse(store.read()).run, null)
+  game.start('classic', 1)
+  game.play(0)
+  const resumed = new Game(store, () => 0, true)
+  assert.equal(resumed.atHome, false)
+  assert.equal(resumed.spirit, 'phoenix')
+  assert.equal(resumed.run.usedBooks, 1)
+})
+
+const moonOut = join(__dirname, 'dist', 'moon.cjs')
+buildSync({ entryPoints: [join(__dirname, 'moon.ts')], bundle: true, platform: 'node', outfile: moonOut })
+const { MoonMenu } = require(moonOut)
+test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对局', () => {
+  const targets = []
+  const menu = new MoonMenu(
+    (target) => targets.push(target),
+    () => {},
+  )
+  const store = memory()
+  const game = new Game(store, () => 0.9)
+  const saved = store.read()
+  const gradient = { addColorStop() {} }
+  const c = new Proxy({ globalAlpha: 1 }, { get: (o, k) => o[k] ?? (() => gradient) })
+  const brush = { c, img() {}, images: new Proxy({}, { get: () => ({ width: 1254 }) }) }
+  function tap(gallery, x, y, h = 1280) {
+    const unit = 390 / (gallery ? 960 : 592)
+    const buttons = []
+    menu.draw(brush, game, gallery, h * unit, buttons)
+    const btn = buttons.find(
+      (b) =>
+        Math.abs(x * unit - b.x) <= b.w / 2 && Math.abs(y * unit + (844 - h * unit) / 2 - b.y) <= b.h / 2,
+    )
+    assert.ok(btn)
+    btn.action()
+  }
+  tap(false, 460, 789)
+  assert.equal(menu.selected, 1)
+  tap(false, 63, 252)
+  tap(true, 301, 473)
+  assert.match(menu.notice, /尚未解锁/)
+  assert.equal(menu.selected, 1)
+  tap(true, 50, 445)
+  assert.equal(menu.selected, 2)
+  tap(true, 870, 717)
+  assert.equal(menu.tab, 3)
+  tap(true, 57, 65, 2080)
+  tap(false, 296, 983)
+  tap(false, 296, 1115)
+  assert.deepEqual(targets, ['codex', 'home', 'classic', 'challenge'])
+  assert.equal(store.read(), saved)
+})

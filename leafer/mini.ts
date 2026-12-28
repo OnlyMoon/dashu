@@ -21,17 +21,25 @@ if (!globalThis.AudioContext && api.createWebAudioContext) {
   })
 }
 const eventer = { receiveEvent: (_: unknown) => {} }
-launch({
-  view,
-  eventer,
-  image: () => api.createImage(),
-  size: () => {
-    const { windowWidth: width, windowHeight: height, pixelRatio: ratio } = api.getSystemInfoSync()
-    return { width, height, ratio }
-  },
-  read: () => api.getStorageSync(key),
-  write: (value) => api.setStorageSync(key, value),
-})
+async function boot() {
+  if (api.loadSubpackage) {
+    await new Promise<void>((resolve, reject) => {
+      api.loadSubpackage({ name: 'moon', success: () => resolve(), fail: reject })
+    })
+  }
+  return launch({
+    view,
+    eventer,
+    image: () => api.createImage(),
+    size: () => {
+      const { windowWidth: width, windowHeight: height, pixelRatio: ratio } = api.getSystemInfoSync()
+      return { width, height, ratio }
+    },
+    read: () => api.getStorageSync(key),
+    write: (value) => api.setStorageSync(key, value),
+  })
+}
+boot()
   .then((resize) => {
     api.onWindowResize?.(resize)
     for (const name of ['Start', 'Move', 'End', 'Cancel']) {
@@ -47,4 +55,7 @@ launch({
       })
     }
   })
-  .catch(console.error)
+  .catch((error) => {
+    console.error(error)
+    api.showModal?.({ title: '加载失败', content: '请检查网络后重新进入游戏。', showCancel: false })
+  })
