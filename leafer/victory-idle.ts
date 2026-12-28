@@ -1,3 +1,4 @@
+import { breatheHair } from './victory-hair'
 import { Brush, clamp } from './draw'
 
 // Local rotations in degrees. The wrist follows the elbow a few frames later.
@@ -105,6 +106,7 @@ export function victoryIdle(b: Brush, elapsed: number) {
   c.save()
   c.translate(0, 40)
   c.scale(0.5, 0.5)
+  breatheHair(b, ms)
   wave(b, ms)
   eyelids(b, sample(blink, ms))
   c.restore()

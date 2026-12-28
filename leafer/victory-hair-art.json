@@ -1,0 +1,19 @@
+{
+  "style": "Match ascension.webp exactly",
+  "jobs": [
+    {
+      "id": "hairplate",
+      "size": "1024x1536",
+      "target": [
+        780,
+        1170
+      ],
+      "background": "opaque",
+      "prompt": "Inpaint a clean backing plate to animate the two dangling curls over the shoulders. Keep the supplied illustration exactly registered, ALL details identical except these two small regions. Remove ONLY the two long pale lavender foreground curls that hang down the front across the dark purple clothing on either side of the golden bell, between chest and shoulders. In the source 780x1170 coordinates: (1) viewer left x330-427 y620-800, erase the single long S-shaped pale curling lock over the purple chest and continue the dark purple and gold robe behind it, retain the small flower clasp on that shoulder. (2) viewer right x480-642 y630-796 remove the pale hair lock curling over the right shoulder, fill in behind it with deeper violet hair and purple silk shoulder with gold trim. Her long flowing hair BEHIND shoulders remains. No white or light foreground hair in front of shoulders below chin, as though she tucked her hair back behind her shoulders. Do NOT change the face, collar or bell, hand, arms, background, book, dragon, framing, lighting or scale. No UI, no text."
+    }
+  ],
+  "references": [
+    "assets/court/ascension.webp"
+  ],
+  "crop": "330x210+320+600", "outputSize": [220, 140]
+}
