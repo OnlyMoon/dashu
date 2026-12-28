@@ -1,3 +1,4 @@
+import { dressAndEars } from './victory-layers'
 import { breatheHair } from './victory-hair'
 import { Brush, clamp } from './draw'
 
@@ -55,6 +56,7 @@ function wave(b: Brush, ms: number) {
   c.clip()
   b.img('armBack', 229, 572.5, 246, 305)
   c.restore()
+  dressAndEars(b, ms)
 
   c.save()
   joint(c, 261, 682, sample(elbow, ms))

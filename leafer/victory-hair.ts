@@ -57,8 +57,8 @@ export function breatheHair(b: Brush, ms: number) {
   c.restore()
 
   // One slow inhale per idle cycle. The tips trail the lift, then settle under gravity.
-  const phase = (2 * Math.PI * ms) / 4800
+  const phase = (2 * Math.PI * ms) / 2400
   const rise = (delay: number) => (1 - Math.cos(phase - delay)) / 2
-  lock(b, left, 383, 657, 2.2 * rise(0), 0.049 * rise(0.26))
-  lock(b, right, 558, 690, 2.8 * rise(0.19), -0.058 * rise(0.48))
+  lock(b, left, 383, 657, 4.2 * rise(0), 0.098 * rise(0.26))
+  lock(b, right, 558, 690, 5 * rise(0.19), -0.108 * rise(0.48))
 }

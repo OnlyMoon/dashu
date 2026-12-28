@@ -1,0 +1,23 @@
+{
+  "style": "Match ascension.webp exactly",
+  "jobs": [
+    {
+      "id": "backdrop",
+      "size": "1024x1536",
+      "target": [
+        780,
+        1170
+      ],
+      "background": "opaque",
+      "prompt": "Animation background cleanup plate only, preserve original illustration and its pixel registration at 2:3. Do three inpainting operations. 1. Remove both pink triangular cat ears COMPLETELY and replace them with dark violet sky under the gold dragon arc, retaining the rounded top of the head of silver hair, and the flower. No ears at all. 2. Remove the long flowing white lavender HAIR behind both shoulders and the waving arm, left and right of the body, leaving just a short chin-length bob haircut. Fill in the gaps with violet sky, soft clouds and underside of the golden dragon. 3. Remove billowing free-hanging ends of the purple silk sleeves to left and right edges, replacing them with softly shaded dark purple cloth. Keep the original face, arms, hand positions, shape of the book, lighting, background and dragon all exactly registered and unchanged. No text. No layout changes."
+    }
+  ],
+  "references": [
+    "assets/court/ascension.webp"
+  ],
+  "crop": "340x210+220+330",
+  "outputSize": [
+    204,
+    126
+  ]
+}
