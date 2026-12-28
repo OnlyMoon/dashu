@@ -1,123 +1,63 @@
 import type { Brush } from './draw'
 import type { Spirit } from './model'
-import { phoenix } from './phoenix'
-import parts from './spirits.json'
-import fan from './fox-fan.json'
+import atlas from './seated.json'
 
-type Part = keyof typeof parts
-const tau = Math.PI * 2
+const cycle = 4800
+const tau = 2 * Math.PI
+// Smooth rise and fall, with a brief hold at full closure.
+function blink(ms: number) {
+  const t = Math.max(0, Math.min(1, ms / 68, (238 - ms) / 105))
+  return t * t * (3 - 2 * t)
+}
 
-// Independently anchored strips share displacement at each joint. Pin the root
-// and delay the tip so the curve follows through after a change of direction.
-function bend(b: Brush, part: Part, phase: number, amplitude: number, reverse = false, count = 5) {
-  const [u, v, w, h, x, y, width, height] = parts[part]
+export function spirit(b: Brush, role: Exclude<Spirit, 'cat'>, elapsed: number) {
   const c = b.c
-  const offset = (t: number) => {
-    const weight = reverse ? 1 - t : t
-    return amplitude * weight * weight * Math.sin(phase - 1.1 * weight)
-  }
-  for (let i = 0; i < count; i++) {
-    const t = i / count,
-      y0 = height * t,
-      len = height / count
-    const shear = (offset((i + 1) / count) - offset(t)) / len
-    const overlap = i + 1 === count ? 0 : Math.min(4, len * 0.1)
-    c.save()
-    c.transform(1, 0, shear, 1, x + offset(t), y + y0)
-    c.drawImage(b.images.spirits, u, v + h * t, w, ((len + overlap) * h) / height, 0, 0, width, len + overlap)
-    c.restore()
-  }
-}
-
-function draw(b: Brush, part: Part) {
-  const [u, v, w, h, x, y, width, height] = parts[part]
-  b.c.drawImage(b.images.spirits, u, v, w, h, x, y, width, height)
-}
-
-function pivot(c: CanvasRenderingContext2D, x: number, y: number, angle: number) {
-  c.translate(x, y)
-  c.rotate((angle * Math.PI) / 180)
-  c.translate(-x, -y)
-}
-
-function joint(b: Brush, part: Part, x: number, y: number, angle: number) {
-  b.c.save()
-  pivot(b.c, x, y, angle)
-  draw(b, part)
-  b.c.restore()
-}
-
-function blink(b: Brush, id: Part, ms: number) {
-  const t = ms % 6400
-  const d = Math.min(Math.abs(t - 1540), Math.abs(t - 4890))
-  if (d >= 105) return
-  b.c.save()
-  b.c.globalAlpha *= Math.min(1, (105 - d) / 64)
-  draw(b, id)
-  b.c.restore()
-}
-
-function fox(b: Brush, p: number, ms: number) {
-  const c = b.c
-  const sway = Math.sin(p)
-  c.translate(6 * Math.sin(p / 2), -24 * sway)
-  for (let i = 0; i < fan.length; i++) {
-    const [n, sign, angle, w, h, x, y] = fan[i]
-    const phase = p * 0.5 + i * 1.53
-    c.save()
-    c.translate(x, y)
-    c.rotate((angle * Math.PI) / 180 + 0.086 * Math.sin(phase) + 0.024 * Math.sin(p + i))
-    c.scale((sign * w) / 512, h / 768)
-    c.translate(-[0.55, 0.38, 0.24][n] * 512, -0.98 * 768)
-    bend(b, (['tail0', 'tail1', 'tail2'] as const)[n], phase + 0.8, 50, true, 4)
-    c.restore()
-  }
-  c.translate(493, 281)
-  c.scale(1.08, 1.08)
-  pivot(c, 590, 570, 0.85 * Math.sin(p - 0.65))
-  draw(b, 'fox_body')
-  joint(b, 'fox_locks', 808, 364, 3.1 * Math.sin(p - 1.45))
-  bend(b, 'fox_train', p - 0.6, 40)
-  bend(b, 'fox_silkR', p, 27)
-  bend(b, 'fox_silkL', p - 0.65, -38)
-  bend(b, 'fox_sleeveR', p + 0.23, 26)
-  bend(b, 'fox_sleeveL', p - 0.37, -28)
-  c.save()
-  pivot(c, 551, 278, 1.65 * Math.sin(p - 0.75))
-  draw(b, 'fox_head')
-
-  const twitch = (delay: number) => {
-    const t = ((ms % 6400) - delay) / 510
+  const parts: Record<string, number[]> = atlas[role]
+  const ms = elapsed % cycle,
+    phase = (tau * ms) / cycle
+  const breeze = (lag: number) => 0.68 * Math.sin(phase - lag) + 0.32 * Math.sin(2 * phase - lag)
+  const inhale = (1 - Math.cos(2 * phase)) / 2
+  const flick = (delay: number) => {
+    const t = (ms - delay) / 620
     return t > 0 && t < 1 ? Math.sin(t * tau) * Math.sin(t * Math.PI) : 0
   }
-  joint(b, 'fox_earR', 591, 124, 2 * sway + 9 * twitch(2920))
-  joint(b, 'fox_earL', 449, 154, -2 * sway - 10 * twitch(2710))
-  blink(b, 'fox_lids', ms)
-  c.restore()
-  c.translate(107 + 11 * Math.sin(p), 142 + 35 * Math.sin(p + 0.7))
-  c.scale(1.18, 1.18)
-  c.translate(-158, -239)
-  draw(b, 'fox_orb')
-  c.globalCompositeOperation = 'lighter'
-  c.globalAlpha *= 0.19 + 0.14 * Math.cos(p)
-  draw(b, 'fox_orb')
-}
-
-export function spirit(
-  b: Brush,
-  role: Exclude<Spirit, 'cat'>,
-  time: number,
-  x: number,
-  y: number,
-  size: number,
-) {
-  const c = b.c,
-    ms = time % 6400,
-    p = (ms * tau) / 3200
+  // Shear the loose fabric about its seam, keeping the outer canvas edges flush.
+  function draw(id: string, degrees = 0, slope = 0) {
+    const [u, v, w, h, x, y, dw, dh, ax, ay] = parts[id]
+    c.save()
+    c.translate(ax, ay)
+    if (degrees) c.rotate((degrees * Math.PI) / 180)
+    if (slope) c.transform(1, slope, 0, 1, 0, 0)
+    c.drawImage(b.images[role + 'Parts'], u, v, w, h, x - ax, y - ay, dw, dh)
+    c.restore()
+  }
   c.save()
-  c.translate(x - size / 2, y - size / 2)
-  c.scale(size / 2048, size / 2048)
-  if (role === 'fox') fox(b, p, ms)
-  else phoenix(b, time)
+  c.translate(0, role === 'rabbit' ? 132 : 82)
+  c.scale(390 / 512, 390 / 512)
+  c.translate(0, 650)
+  c.scale(1, 1 + 0.011 * inhale)
+  c.translate(0, -650)
+  draw('body')
+  draw('left', 0, 0.029 * breeze(0))
+  draw('right', 0, -0.032 * breeze(0.58))
+  draw('lock', 0, 0.026 * breeze(0.85))
+  draw('ribbon', 0, -0.035 * breeze(1.2))
+  draw('sleeve', 1.7 * breeze(1.05))
+  draw('hem', 0, 0.021 * breeze(1.8))
+  if (role === 'phoenix') draw('plume', 3.2 * breeze(0.6))
+  else if (role === 'dragon') draw('gem', 0.8 * breeze(0.2))
+  else if (role === 'rabbit') {
+    draw('ear', 1.8 * breeze(0.3) + 4 * flick(560))
+    draw('leftEar', -1.4 * breeze(0.7) - 3.5 * flick(770))
+  } else {
+    draw('ear', 1.1 * breeze(0.3) + 3 * flick(560))
+    draw('leftEar', -1.2 * breeze(0.7) - 3.5 * flick(2850))
+  }
+  draw('tassel', 5 * breeze(1.35))
+  const closed = blink(ms - 1130) + blink(ms - 3770)
+  if (closed) {
+    c.globalAlpha *= closed
+    draw('eyes')
+  }
   c.restore()
 }

@@ -1,4 +1,4 @@
-import { data, engine, Game, rules, Skill } from './model'
+import { data, engine, Game, names, roles, Spirit, rules, Skill } from './model'
 
 export const cell = (i: number) => ({ x: 172.5 + (i % 4) * 54.8, y: 406 + Math.floor(i / 4) * 47.8 })
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -149,7 +149,8 @@ export class Brush {
     this.img('platform', 68, 486, 139, 120)
     this.panel('pill', 29, 354, 78, 26)
     this.text(rules.bookCategoryLabels[r.attackType] + '流', 68, 367, 10)
-    this.text(game.spirit === 'cat' ? '灵猫 ›' : game.spirit === 'fox' ? '九尾灵狐 ›' : '玄羽神凰 ›', 68, 490, 12)
+    this.avatar(game.spirit, 68, 430, 96)
+    this.text(names[game.spirit] + ' ›', 68, 490, 12)
     this.text(s.n + ' 技能', 68, 506, 11)
     this.panel('round', 16, 602, 86, 26, 105, 105, 0, 26 / 156)
     this.text('第 ' + (r.usedBooks + 1) + ' 轮', 59, 615, 10)
@@ -158,7 +159,8 @@ export class Brush {
     r.cards.forEach((s, i) => this.card(s, 74 + i * 121, 692))
   }
   skillPanel(game: Game) {
-    const { run: r, stage: s } = game, classic = r.mode === 'classic'
+    const { run: r, stage: s } = game,
+      classic = r.mode === 'classic'
     this.panel('board', 131, 337, 247, 255, 96, 96, 96, 39 / 96)
     this.panel('pill', 152, 358, 59, 20)
     this.img('book', 165, 368, 13, 10)
@@ -199,46 +201,27 @@ export class Brush {
       c.restore()
     })
   }
-  idle(time: number) {
-    const c = this.c,
-      t = time % 2400,
-      phase = t / 2400
+  avatar(role: Spirit, x: number, y: number, size: number, round = true) {
+    const c = this.c
     c.save()
-    c.translate(49, 447)
-    c.rotate((-Math.cos(2 * Math.PI * phase) * Math.PI) / 60)
-    this.img('cat-tail', -14, -32, 62, 77)
-    c.restore()
-    c.save()
-    c.translate(6, 361)
-    c.scale(1.22, 1.22)
-    const cat = this.images.cat
-    c.save()
-    c.translate(0, 81)
-    c.scale(1, 1 + 0.0135 * (1 - Math.cos(Math.PI * (phase < 0.43 ? phase / 0.43 : (1 - phase) / 0.57))))
-    c.translate(0, -81)
-    c.beginPath()
-    c.moveTo(43, 0)
-    for (const [x, y] of [
-      [100, 0],
-      [100, 82],
-      [0, 82],
-      [0, 60],
-      [22, 60],
-      [31, 53],
-      [38, 50],
-      [43, 37],
-    ])
-      c.lineTo(x, y)
-    c.clip()
-    c.drawImage(cat, 0, 0, 256, 256, 0, 0, 100, 100)
-    if (t >= 1355 && t < 1565) {
+    if (round) {
       c.beginPath()
-      c.ellipse(70.5, 41.5, 11, 4, 0, 0, Math.PI * 2)
+      c.arc(x, y, size / 2, 0, Math.PI * 2)
       c.clip()
-      c.drawImage(cat, t < 1425 || t >= 1495 ? 256 : 512, 0, 256, 256, 0, 0, 100, 100)
+      c.fillStyle = '#2a1943'
+      c.fillRect(x - size / 2, y - size / 2, size, size)
     }
-    c.restore()
-    c.drawImage(cat, 0, 207.36, 256, 48.64, 0, 81, 100, 19)
+    c.drawImage(
+      this.images.avatars,
+      roles.indexOf(role) * 256,
+      0,
+      256,
+      256,
+      x - size / 2,
+      y - size / 2,
+      size,
+      size,
+    )
     c.restore()
   }
 }

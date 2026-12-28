@@ -1,23 +1,17 @@
 import type { Brush } from './draw'
-import { Game, stages } from './model'
-import { victoryIdle } from './victory-idle'
+import { Game, stages, names, classes, roles } from './model'
+import { spirit } from './spirits'
 import { portrait } from './victory-layers'
 import { shadePortrait } from './victory'
 
 const types = ['全部', '攻击型', '法术型', '肉盾型']
 const pets = [
-  { name: '月影猫灵', type: 1 },
-  { name: '青丘狐灵', type: 2 },
-  { name: '赤羽凤灵', type: 3 },
+  ...roles.map((role) => ({ name: names[role], type: classes[role] })),
   { name: '九尾天狐', type: 2 },
   { name: '玄甲龟灵', type: 3 },
-  { name: '灵鹿仙子', type: 2 },
-  { name: '玉蟾灵姬', type: 2 },
   { name: '白泽神兽', type: 3 },
-  { name: '应龙', type: 1 },
   { name: '朱雀', type: 1 },
 ]
-const roles = ['cat', 'fox', 'phoenix'] as const
 const gold = '#ffe4a2'
 type Hit = { x: number; y: number; w: number; h: number; action: () => void }
 type Go = (target: 'home' | 'codex' | 'settings' | 'classic' | 'challenge') => void
@@ -35,9 +29,7 @@ export class MoonMenu {
     this.notice = ''
     this.refresh()
   }
-  // The base holds the sky and the stationary lower pages. Only the middle
-  // canvas repaints each tick, using the exact pose and particles from victory.
-  stage(b: Brush, gallery: boolean, height: number, elapsed?: number) {
+  stage(b: Brush, gallery: boolean, height: number) {
     const c = b.c
     const role = roles[this.selected]
     const left = gallery ? (390 * 376) / 960 : 0
@@ -46,7 +38,7 @@ export class MoonMenu {
     const ground = gallery ? height * 0.49 + zoom * 162 : height * 0.557
     c.save()
     c.translate(0, (844 - height) / 2)
-    if (elapsed === undefined) {
+    {
       c.fillStyle = '#160e30'
       c.fillRect(0, 0, 390, height)
       const skyHeight = Math.max(height, width * 1.5)
@@ -65,11 +57,7 @@ export class MoonMenu {
     c.translate(left + width / 2, ground)
     c.scale(zoom, zoom)
     c.translate(-195, -483)
-    if (elapsed !== undefined) victoryIdle(b, elapsed, role)
-    else if (role === 'cat') {
-      c.beginPath()
-      c.rect(0, 524, 390, 101 + height / zoom)
-      c.clip()
+    if (role === 'cat') {
       portrait(b, 0)
       shadePortrait(c)
       // The settlement scene ends in solid ink at y=625. Feather it into the
@@ -79,7 +67,7 @@ export class MoonMenu {
       fade.addColorStop(1, '#100a2300')
       c.fillStyle = fade
       c.fillRect(0, 625, 390, 106)
-    } else b.img('gold_ring', 195, 497, 239, 38)
+    } else spirit(b, role, 0)
     c.restore()
   }
   draw(b: Brush, game: Game, gallery: boolean, height: number, buttons: Hit[]) {
@@ -255,7 +243,7 @@ export class MoonMenu {
         hit(x, 789 * s, 86, 90, () => cycle(sign))
       }
       roles.forEach((_, i) => {
-        const x = 296 + (i - 1) * 22
+        const x = 296 + (i - (roles.length - 1) / 2) * 22
         dot(x, 867 * s, 6, this.selected === i ? '#ffda89' : '#d6c5e448')
         hit(x, 867 * s, 22, 38, () => this.choose(i))
       })
@@ -285,7 +273,7 @@ export class MoonMenu {
       dot(287, 39 * s, 21, '#e6c083')
       dot(287, 39 * s, 19, '#392347')
       text('?', 287, 39 * s, 27, gold)
-      hit(287, 39 * s, 72, 76 * s, () => notice('点击已解锁的灵宠，查看待机动作'))
+      hit(287, 39 * s, 72, 76 * s, () => notice('点击已解锁的灵宠，查看立绘'))
       c.fillStyle = line
       c.fillRect(100, 114 * s, 1.5, 1067 * s)
       c.fillRect(116, 169 * s, 244, 1.5)
@@ -340,12 +328,14 @@ export class MoonMenu {
         }
         box(x - w / 2, top, w, h, 12, '#2d1c3b', locked ? '#b3a2af' : '#f0bd9e', 3)
         c.clip()
-        const a = [33, 386, 736, 1086][i % 4],
-          v = [27, 376, 725][Math.floor(i / 4)]
+        const card = [3, 4, 7, 9][i - roles.length] ?? 0
+        const a = [33, 386, 736, 1086][card % 4],
+          v = [27, 376, 725][Math.floor(card / 4)]
         const labelH = 30 * fs
         const imageH = h - labelH
         const mid = top + (h - labelH) / 2
-        sprite('cards', a, v, 326, 329, x, mid, Math.min(imageH, 183), imageH)
+        if (!locked) b.avatar(roles[i], x, mid, Math.max(w, imageH), false)
+        else sprite('cards', a, v, 326, 329, x, mid, Math.min(imageH, 183), imageH)
         if (locked) {
           c.fillStyle = '#21193083'
           c.fillRect(x - 55, top, 110, h)

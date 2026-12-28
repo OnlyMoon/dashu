@@ -1,9 +1,8 @@
 import { MoonMenu } from './moon'
-import { spirit } from './spirits'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
-import { Game, Mode, Move, Skill, stages, StoragePort } from './model'
+import { roles, classes, names, Game, Mode, Move, Skill, stages, StoragePort } from './model'
 import { Brush, cell } from './draw'
 import { flight, timing, skills, success } from './effects'
 import { actions, victory, victoryScene } from './victory'
@@ -17,7 +16,18 @@ export interface Host extends StoragePort {
   eventer?: object
   reduced?: boolean
 }
-type Menu = 'codex' | 'spirits' | 'home' | 'settings' | 'victory' | 'levels' | 'info' | 'restart' | 'leave' | 'clear' | ''
+type Menu =
+  | 'codex'
+  | 'spirits'
+  | 'home'
+  | 'settings'
+  | 'victory'
+  | 'levels'
+  | 'info'
+  | 'restart'
+  | 'leave'
+  | 'clear'
+  | ''
 export async function launch(host: Host) {
   const images = await load(host.image),
     game = new Game(host, Math.random, true)
@@ -44,12 +54,11 @@ export async function launch(host: Host) {
     }
   }
   const base = layer(),
-    idle = layer(0, 345, 136, 140),
     dragon = layer(230, 95, 106, 100)
   const panel = layer(128, 334, 254, 262)
   const tiles = layer(),
     overlay = layer()
-  const layers = [base, idle, dragon, panel, tiles, overlay]
+  const layers = [base, dragon, panel, tiles, overlay]
   let scale = 1,
     height = 844,
     offset = 0,
@@ -61,7 +70,8 @@ export async function launch(host: Host) {
   let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : '',
     page = 0,
     info: Skill | undefined
-  let victoryStart = 0, lastVictoryFrame = -Infinity
+  let victoryStart = 0,
+    lastVictoryFrame = -Infinity
   let warningUntil = 0,
     warning = ''
   let move: Move | undefined,
@@ -70,27 +80,34 @@ export async function launch(host: Host) {
     hit = false,
     finished = false
   let buttons: { x: number; y: number; w: number; h: number; action: () => void }[] = []
-  const moonStart = Date.now()
-  let lastMoonFrame = -Infinity
   let noticeTimer: ReturnType<typeof setTimeout>
-  const moon = new MoonMenu((next) => {
-    moon.notice = ''
-    if (next === 'classic') {
-      const index = game.unlocked('classic')
-      start('classic', game.progress.classic[index] ? 1 : index)
-    } else if (next === 'challenge') open('levels')
-    else open(next)
-  }, () => {
-    dirty = true
-    clearTimeout(noticeTimer)
-    if (moon.notice) noticeTimer = setTimeout(() => { moon.notice = ''; dirty = true }, 1500)
-  })
+  const moon = new MoonMenu(
+    (next) => {
+      moon.notice = ''
+      if (next === 'classic') {
+        const index = game.unlocked('classic')
+        start('classic', game.progress.classic[index] ? 1 : index)
+      } else if (next === 'challenge') open('levels')
+      else open(next)
+    },
+    () => {
+      dirty = true
+      clearTimeout(noticeTimer)
+      if (moon.notice)
+        noticeTimer = setTimeout(() => {
+          moon.notice = ''
+          dirty = true
+        }, 1500)
+    },
+  )
   audio.setEnabled(game.progress.sound)
   function resize() {
     const s = host.size()
     scene.resize({ width: s.width, height: s.height })
     const menuHeight = menu === 'codex' ? 520 : menu === 'home' ? 680 : 0
-    scale = menuHeight ? Math.min(s.width / 390, s.height / menuHeight) : Math.min(s.width / 390, s.height / 680, 1.6)
+    scale = menuHeight
+      ? Math.min(s.width / 390, s.height / menuHeight)
+      : Math.min(s.width / 390, s.height / 680, 1.6)
     left = (s.width - 390 * scale) / 2
     height = s.height / scale
     offset = (height - 844) / 2
@@ -126,10 +143,6 @@ export async function launch(host: Host) {
     node.paint()
   }
   function drawIdle(now: number) {
-    paint(idle, (b) => {
-      if (game.spirit === 'cat') b.idle(now)
-      else spirit(b, game.spirit, now, 68, 429, 109)
-    })
     if (!lastIdle) paint(dragon, (b) => b.img('dragon', 283, 144, 95, 79))
     dragon.node.y = (offset + dragon.y + 3 * Math.sin(now / 1600)) * scale
     lastIdle = now || 1
@@ -192,17 +205,24 @@ export async function launch(host: Host) {
         13,
       )
       button('取消', 122, 495, 132, () => (reset ? open('settings') : back()))
-      button('确认', 268, 495, 132, () => {
-        if (leaving) {
-          home()
-          return
-        }
-        if (reset) {
-          game.progress = { classic: {}, challenge: {}, sound: true }
-          audio.setEnabled(true)
-          start('classic', 1)
-        } else start(r.mode, r.stageIndex)
-      }, true)
+      button(
+        '确认',
+        268,
+        495,
+        132,
+        () => {
+          if (leaving) {
+            home()
+            return
+          }
+          if (reset) {
+            game.progress = { classic: {}, challenge: {}, sound: true }
+            audio.setEnabled(true)
+            start('classic', 1)
+          } else start(r.mode, r.stageIndex)
+        },
+        true,
+      )
     } else if (menu === 'levels') {
       const list = stages.challenge,
         unlocked = game.unlocked('challenge')
@@ -246,35 +266,36 @@ export async function launch(host: Host) {
       )
       button('返回', 195, 620, 150, home)
     } else if (menu === 'spirits') {
-      b.text('灵宠外观',195,219,23,'#ffe49c')
-      b.text('外观不影响出书流派和技能概率',195,254,12)
-      for (const [i,id] of (['cat','fox','phoenix'] as const).entries()){
-        const x=95+i*100
-        if(id==='cat'){
-          b.c.save()
-          b.c.translate(x-47,350-425*.7)
-          b.c.scale(.7,.7)
-          b.idle(0)
-          b.c.restore()
-        }else spirit(b,id,0,x,350,105)
-        const selected=game.progress.spirit===id
-        b.text(['灵猫','九尾灵狐','玄羽神凰'][i],x,427,15,selected?'#ffd269':'#fff5db')
-        b.text(['物理型','法术型','肉盾型'][i],x,452,12,'#f4dbb8')
-        if(selected)b.text('已选',x,477,12,'#ffd269')
-        buttons.push({x,y:385,w:99,h:200,action:()=>{
-          game.progress.spirit=id
-          game.persist()
-          lastIdle=0
-          back()
-        }})
+      b.text('灵宠外观', 195, 219, 23, '#ffe49c')
+      b.text('外观不影响出书流派和技能概率', 195, 254, 12)
+      for (const [i, id] of roles.entries()) {
+        const x = 95 + (i % 3) * 100,
+          y = 309 + Math.floor(i / 3) * 122
+        b.avatar(id, x, y, 62)
+        const selected = game.progress.spirit === id
+        b.text(names[id], x, y + 43, 13, selected ? '#ffd269' : '#fff5db')
+        b.text(['物理型', '法术型', '肉盾型'][classes[id] - 1], x, y + 60, 11, '#f4dbb8')
+        if (selected) b.text('✓', x + 32, y - 20, 16, '#ffd269')
+        buttons.push({
+          x,
+          y: y + 13,
+          w: 96,
+          h: 116,
+          action: () => {
+            game.progress.spirit = id
+            game.persist()
+            lastIdle = 0
+            back()
+          },
+        })
       }
-      button((game.progress.spirit?'':'✓  ')+'随机 · 灵猫或神凰',195,534,230,()=>{
+      button((game.progress.spirit ? '' : '✓  ') + '随机 · 灵猫或神凰', 195, 534, 230, () => {
         delete game.progress.spirit
         game.persist()
-        lastIdle=0
+        lastIdle = 0
         back()
       })
-      button('返回',195,606,150,back)
+      button('返回', 195, 606, 150, back)
     } else if (menu === 'settings') {
       b.text('设置', 195, 235, 24)
       button('音效 ' + (progress.sound ? '开' : '关'), 195, 320, 215, () => {
@@ -356,19 +377,15 @@ export async function launch(host: Host) {
         },
         !moonPage,
       )
-      for (const l of [idle, dragon, panel, tiles]) l.node.visible = !game.atHome
+      for (const l of [dragon, panel, tiles]) l.node.visible = !game.atHome
       if (!game.atHome) paint(panel, (b) => b.skillPanel(game))
       panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
       if (game.atHome) lastIdle = 0
-      if (moonPage) {
-        tiles.node.visible = true
-        lastMoonFrame = -Infinity
-      }
       if (menu === 'victory') {
         // Cache the illustration, scores and buttons beneath the moving parts.
         paint(base, dialog)
-        for (const l of [idle, dragon, panel, overlay]) l.node.visible = false
+        for (const l of [dragon, panel, overlay]) l.node.visible = false
         tiles.node.visible = !host.reduced
         if (!victoryStart) victoryStart = now
         lastVictoryFrame = -Infinity
@@ -377,13 +394,7 @@ export async function launch(host: Host) {
       tileDirty = true
     }
     if (menu) {
-      if (moonPage) {
-        if (now - lastMoonFrame >= 32) {
-          paint(tiles, (b) => moon.stage(b, gallery, height, now - moonStart))
-          lastMoonFrame = now
-        }
-        return
-      }
+      if (moonPage) return
       if (menu === 'victory') {
         if (!host.reduced && now - lastVictoryFrame >= 32) {
           paint(tiles, (b) => victoryIdle(b, now - victoryStart, game.spirit))

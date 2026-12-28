@@ -1,23 +1,22 @@
-import { spirit } from './spirits'
 import type { Spirit } from './model'
-import { shadePortrait } from './victory'
+import { shadePortrait, seatedVictory } from './victory'
 import { Brush, clamp } from './draw'
 import { portrait } from './victory-layers'
 
 export function victoryIdle(b: Brush, elapsed: number, role: Spirit = 'cat') {
+  if (role !== 'cat') return seatedVictory(b, role, elapsed)
   const c = b.c,
     ms = elapsed % 4800
   c.save()
   c.beginPath()
   c.rect(0, 0, 390, 525)
   c.clip()
-  if (role === 'cat') portrait(b, ms)
-  else spirit(b, role, elapsed, 195, 342, 365)
+  portrait(b, ms)
   // Keep additive book light on the same surface as the pages.
   c.beginPath()
   c.rect(0, 467, 390, 58)
   c.clip()
-  if (role === 'cat') shadePortrait(c)
+  shadePortrait(c)
   c.restore()
 
   c.save()

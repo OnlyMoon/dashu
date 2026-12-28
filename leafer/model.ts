@@ -33,7 +33,24 @@ type Run = {
   specialNames: string[]
 }
 type RecordData = { bestBooks: number; perfect: boolean; perfectBestBooks: number | null }
-export type Spirit = 'cat' | 'fox' | 'phoenix'
+export const roles = ['cat', 'fox', 'phoenix', 'deer', 'dragon', 'rabbit'] as const
+export type Spirit = (typeof roles)[number]
+export const classes: Record<Spirit, 1 | 2 | 3> = {
+  cat: 1,
+  fox: 2,
+  phoenix: 3,
+  deer: 2,
+  dragon: 1,
+  rabbit: 2,
+}
+export const names = {
+  cat: '月影猫灵',
+  fox: '青丘狐灵',
+  phoenix: '赤羽凤灵',
+  deer: '灵鹿仙子',
+  dragon: '应龙',
+  rabbit: '玉兔灵姬',
+}
 type Progress = Record<Mode, Record<number, RecordData>> & { sound: boolean; spirit?: Spirit }
 export interface StoragePort {
   read(): string | null
@@ -45,7 +62,11 @@ export class Game {
   progress: Progress = { classic: {}, challenge: {}, sound: true }
   atHome = false
   private randomSpirit: 'cat' | 'phoenix' = 'cat'
-  constructor(private store: StoragePort, private cosmeticRandom = Math.random, homeOnFirstVisit = false) {
+  constructor(
+    private store: StoragePort,
+    private cosmeticRandom = Math.random,
+    homeOnFirstVisit = false,
+  ) {
     try {
       const saved = store.read()
       const raw = JSON.parse(saved || '{}')
@@ -71,7 +92,7 @@ export class Game {
   }
   get spirit(): Spirit {
     const s = this.progress.spirit
-    return s === 'cat' || s === 'fox' || s === 'phoenix' ? s : this.randomSpirit
+    return s && roles.includes(s) ? s : this.randomSpirit
   }
   get stage() {
     return getStage(this.run.mode, this.run.stageIndex)

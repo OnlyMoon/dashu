@@ -2,9 +2,7 @@
   "classes": "assets/moon/classes.webp",
   "ornaments": "assets/moon/ornaments.webp",
   "cards": "assets/moon/cards.webp",
-  "spirits": "assets/court/spirits.webp",
   "palace": "assets/court/palace.jpg",
-  "cat": "assets/court/cat-idle.webp",
   "atlas": "assets/icons/skill-atlas.webp",
   "victorySky": "assets/court/victory-stage.webp",
   "victoryParts": "assets/court/victory-parts.webp",
@@ -17,7 +15,6 @@
   "bolt": "assets/court/bolt.png",
   "energy": "assets/court/energy.png",
   "platform": "assets/court/platform.webp",
-  "cat-tail": "assets/court/cat-tail.png",
   "board": "assets/court/board.webp",
   "book": "assets/court/book.png",
   "slot": "assets/court/slot.png",
@@ -29,5 +26,10 @@
   "gold_ring": "assets/vfx/gold_ring.png",
   "impact_flash": "assets/vfx/impact_flash.png",
   "red_shards": "assets/vfx/red_shards.png",
-  "phoenix": "assets/court/phoenix.webp"
+  "avatars": "assets/moon/avatars.webp",
+  "foxParts": "assets/moon/fox-parts.webp",
+  "deerParts": "assets/moon/deer-parts.webp",
+  "phoenixParts": "assets/moon/phoenix-parts.webp",
+  "rabbitParts": "assets/moon/rabbit-parts.webp",
+  "dragonParts": "assets/moon/dragon-parts.webp"
 }

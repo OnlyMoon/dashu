@@ -4,7 +4,7 @@ const { buildSync } = require('esbuild')
 const { join } = require('node:path')
 const out = join(__dirname, 'dist', 'model.cjs')
 buildSync({ entryPoints: [join(__dirname, 'model.ts')], bundle: true, platform: 'node', outfile: out })
-const { Game, engine, stages } = require(out)
+const { Game, engine, stages, roles } = require(out)
 function memory() {
   let value = null
   return {
@@ -88,7 +88,7 @@ test('灵猫和神凰按局随机，手选、刷新和通关不重抽，流派�
   const game = new Game(store, () => rolls.shift())
   assert.equal(game.spirit, 'cat')
   const original = JSON.stringify(game.run)
-  for (const id of ['phoenix', 'fox', 'cat']) {
+  for (const id of roles) {
     game.progress.spirit = id
     game.persist()
     assert.equal(new Game(store).spirit, id)
@@ -137,7 +137,7 @@ test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对�
   const saved = store.read()
   const gradient = { addColorStop() {} }
   const c = new Proxy({ globalAlpha: 1 }, { get: (o, k) => o[k] ?? (() => gradient) })
-  const brush = { c, img() {}, images: new Proxy({}, { get: () => ({ width: 1254 }) }) }
+  const brush = { c, avatar() {}, img() {}, images: new Proxy({}, { get: () => ({ width: 1254 }) }) }
   function tap(gallery, x, y, h = 1280) {
     const unit = 390 / (gallery ? 960 : 592)
     const buttons = []
@@ -153,8 +153,10 @@ test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对�
   assert.equal(menu.selected, 1)
   tap(false, 63, 252)
   tap(true, 301, 473)
+  assert.equal(menu.selected, 3)
+  tap(true, 301, 860)
   assert.match(menu.notice, /尚未解锁/)
-  assert.equal(menu.selected, 1)
+  assert.equal(menu.selected, 3)
   tap(true, 50, 445)
   assert.equal(menu.selected, 2)
   tap(true, 51, 163)
@@ -167,25 +169,57 @@ test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对�
   assert.equal(store.read(), saved)
 })
 
-test('主页和图鉴在首轮结束后继续用结算图层播放三只灵宠', () => {
-  const menu = new MoonMenu(() => {}, () => {})
-  const images = { victoryParts: {}, spirits: {}, phoenix: {} }
-  for (const [i, key] of ['victoryParts', 'spirits', 'phoenix'].entries()) {
+const idleOut = join(__dirname, 'dist', 'idle.cjs')
+buildSync({
+  entryPoints: [join(__dirname, 'victory-idle.ts')],
+  bundle: true,
+  platform: 'node',
+  outfile: idleOut,
+})
+const { victoryIdle } = require(idleOut)
+test('六只灵宠仅在结算时循环播放，主页和图鉴保持静态', () => {
+  const menu = new MoonMenu(
+    () => {},
+    () => {},
+  )
+  assert.equal(roles.length, 6)
+  for (const [i, role] of roles.entries()) {
+    const key = role === 'cat' ? 'victoryParts' : role + 'Parts'
     menu.selected = i
-    for (const gallery of [false, true]) {
-      const frame = (elapsed) => {
-        const poses = []
-        const c = new Proxy({
+    const frame = (elapsed, gallery) => {
+      const poses = []
+      const images = { [key]: {} }
+      const c = new Proxy(
+        {
           globalAlpha: 1,
-          drawImage(image) { if (image === images[key]) poses.push('part') },
-          rotate(angle) { poses.push(angle) },
-          createLinearGradient() { return { addColorStop() {} } },
-        }, { get: (o, k) => o[k] ?? (() => {}) })
-        menu.stage({ c, images, img() {} }, gallery, 844, elapsed)
-        assert.ok(poses.includes('part'))
-        return poses
-      }
-      assert.notDeepEqual(frame(8400), frame(9100))
+          drawImage(image, ...args) {
+            if (image === images[key]) poses.push(['part', ...args])
+          },
+          rotate(angle) {
+            poses.push(['rotate', angle])
+          },
+          transform(...args) {
+            poses.push(['transform', ...args])
+          },
+          createLinearGradient() {
+            return { addColorStop() {} }
+          },
+        },
+        { get: (o, k) => o[k] ?? (() => {}) },
+      )
+      const b = { c, images, img() {} }
+      if (gallery === undefined) victoryIdle(b, elapsed, role)
+      else menu.stage(b, gallery, 844, elapsed)
+      assert.ok(poses.some((p) => p[0] === 'part'))
+      return poses
+    }
+    for (const gallery of [true, false]) assert.deepEqual(frame(0, gallery), frame(1220, gallery))
+    assert.notDeepEqual(frame(0), frame(1220))
+    assert.deepEqual(frame(1220), frame(6020))
+    if (role !== 'cat') {
+      const parts = (ms) => frame(ms).filter((p) => p[0] === 'part').length
+      assert.equal(parts(1220), parts(0) + 1)
+      assert.ok(frame(1220).filter((p) => p[0] === 'transform').length >= 5)
     }
   }
 })

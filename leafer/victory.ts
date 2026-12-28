@@ -129,6 +129,23 @@ export function shadePortrait(c: CanvasRenderingContext2D) {
   c.fillRect(0, 40, 390, 585)
 }
 
+// Fade the lap before the score divider. Reuse this pass in reduced motion.
+export function seatedVictory(b: Brush, role: Exclude<Game['spirit'], 'cat'>, time: number) {
+  const c = b.c
+  c.save()
+  c.beginPath()
+  c.rect(0, 165, 390, 380)
+  c.clip()
+  spirit(b, role, time)
+  const fade = c.createLinearGradient(0, 429, 0, 545)
+  fade.addColorStop(0, '#100a2300')
+  fade.addColorStop(0.55, '#100a2366')
+  fade.addColorStop(1, '#100a23')
+  c.fillStyle = fade
+  c.fillRect(0, 429, 390, 116)
+  c.restore()
+}
+
 export function victoryScene(b: Brush, game: Game, height: number, age = victory, animated = false) {
   const c = b.c,
     top = (844 - height) / 2
@@ -140,11 +157,6 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
     c.fillRect(0, top, 390, height)
     b.img('victorySky', 195, 332.5, 390, 585)
     c.save()
-    if (game.spirit !== 'cat') {
-      c.globalAlpha *= .68
-      b.img('gold_ring', 195, 497, 239, 38)
-      c.globalAlpha = reveal
-    }
     if (animated) {
       // Only the lower, stationary part of the book sits behind the scores.
       c.beginPath()
@@ -152,9 +164,13 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
       c.clip()
     }
     if (game.spirit === 'cat') portrait(b, 0)
-    else if (!animated) spirit(b, game.spirit, 0, 195, 342, 365)
     c.restore()
     shadePortrait(c)
+    if (game.spirit !== 'cat') {
+      c.fillStyle = '#100a23'
+      c.fillRect(0, 545, 390, 80)
+      if (!animated) seatedVictory(b, game.spirit, 0)
+    }
     c.restore()
   }
   if (age < victory) {
