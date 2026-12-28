@@ -81,3 +81,31 @@ test('覆盖只震技能格，三连起独立叠加打书台横震，逐段匹�
   })
   assert.deepEqual(shake(441, 421, 3), shake(-1, -1, 0))
 })
+
+test('灵猫和神凰按局随机，手选、刷新和通关不重抽，流派独立', () => {
+  const store = memory()
+  const rolls = [0.499, 0.5]
+  const game = new Game(store, () => rolls.shift())
+  assert.equal(game.spirit, 'cat')
+  const original = JSON.stringify(game.run)
+  for (const id of ['phoenix', 'fox', 'cat']) {
+    game.progress.spirit = id
+    game.persist()
+    assert.equal(new Game(store).spirit, id)
+    assert.equal(JSON.stringify(game.run), original)
+  }
+  delete game.progress.spirit
+  game.play(0)
+  game.play(1)
+  assert.equal(new Game(store, () => 0.9).spirit, 'cat')
+  game.start('classic', 2)
+  assert.equal(game.run.attackType, 'spell')
+  assert.equal(game.spirit, 'phoenix')
+  assert.equal(new Game(store, () => 0).spirit, 'phoenix')
+  assert.equal(rolls.length, 0)
+  const old = JSON.parse(store.read())
+  delete old.randomSpirit
+  store.write(JSON.stringify(old))
+  assert.equal(new Game(store, () => 0).spirit, 'cat')
+  assert.equal(new Game(store, () => 1).spirit, 'cat')
+})

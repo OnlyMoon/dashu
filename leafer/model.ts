@@ -33,7 +33,8 @@ type Run = {
   specialNames: string[]
 }
 type RecordData = { bestBooks: number; perfect: boolean; perfectBestBooks: number | null }
-type Progress = Record<Mode, Record<number, RecordData>> & { sound: boolean }
+export type Spirit = 'cat' | 'fox' | 'phoenix'
+type Progress = Record<Mode, Record<number, RecordData>> & { sound: boolean; spirit?: Spirit }
 export interface StoragePort {
   read(): string | null
   write(value: string): void
@@ -43,7 +44,8 @@ export class Game {
   run!: Run
   progress: Progress = { classic: {}, challenge: {}, sound: true }
   atHome = false
-  constructor(private store: StoragePort) {
+  private randomSpirit: 'cat' | 'phoenix' = 'cat'
+  constructor(private store: StoragePort, private cosmeticRandom = Math.random) {
     try {
       const raw = JSON.parse(store.read() || '{}')
       if (raw.progress?.classic && raw.progress?.challenge) this.progress = raw.progress
@@ -51,12 +53,24 @@ export class Game {
       const run = save.normalize(raw.run, { skills, engine, getStage, rules })
       if (run) {
         this.run = run
+        if (raw.randomSpirit === 'cat' || raw.randomSpirit === 'phoenix') this.randomSpirit = raw.randomSpirit
+        else {
+          this.rollSpirit()
+          this.persist()
+        }
         return
       }
     } catch (error) {
       console.warn('存档无法读取', error)
     }
     this.start('classic', this.unlocked('classic'), this.atHome)
+  }
+  private rollSpirit() {
+    this.randomSpirit = this.cosmeticRandom() < 0.5 ? 'cat' : 'phoenix'
+  }
+  get spirit(): Spirit {
+    const s = this.progress.spirit
+    return s === 'cat' || s === 'fox' || s === 'phoenix' ? s : this.randomSpirit
   }
   get stage() {
     return getStage(this.run.mode, this.run.stageIndex)
@@ -80,6 +94,7 @@ export class Game {
         JSON.stringify({
           progress: this.progress,
           home: this.atHome,
+          randomSpirit: this.atHome ? undefined : this.randomSpirit,
           run: this.atHome ? null : save.serialize(this.run),
         }),
       )
@@ -109,6 +124,7 @@ export class Game {
             coreHigh: stage.coreHigh,
             attackType,
           })
+    if (!home) this.rollSpirit()
     this.atHome = home
     this.run = {
       mode,

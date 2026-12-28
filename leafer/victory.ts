@@ -1,3 +1,4 @@
+import { spirit } from './spirits'
 import { portrait } from './victory-layers'
 import { Brush, cell, clamp, mix } from './draw'
 import { Game, stages } from './model'
@@ -90,8 +91,7 @@ function results(b: Brush, game: Game, t: number) {
   c.globalAlpha = clamp((t - 0.3) / 0.7)
   for (const { label, x, y, w, h } of actions(game)) {
     const primary = y === 664
-    if (primary) b.img('challenge', x, y, w + 16, h + 14)
-    else b.panel('pill', x - w / 2, y - 18, w, 36)
+    b.courtButton(x, y, w, h, primary)
     b.text(label, x, y, primary ? 21 : 13, primary ? '#fff1c5' : '#ffe2af')
   }
   c.restore()
@@ -140,13 +140,19 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
     c.fillRect(0, top, 390, height)
     b.img('victorySky', 195, 332.5, 390, 585)
     c.save()
+    if (game.spirit !== 'cat') {
+      c.globalAlpha *= .68
+      b.img('gold_ring', 195, 497, 239, 38)
+      c.globalAlpha = reveal
+    }
     if (animated) {
       // Only the lower, stationary part of the book sits behind the scores.
       c.beginPath()
       c.rect(0, 524, 390, 101)
       c.clip()
     }
-    portrait(b, 0)
+    if (game.spirit === 'cat') portrait(b, 0)
+    else if (!animated) spirit(b, game.spirit, 0, 195, 342, 365)
     c.restore()
     shadePortrait(c)
     c.restore()

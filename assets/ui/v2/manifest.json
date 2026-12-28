@@ -15,81 +15,6 @@
   "elements_dir": "elements",
   "elements": [
     {
-      "name": "button-primary-red",
-      "file": "elements/button-primary-red.png",
-      "row": 1,
-      "col": 1,
-      "label": "朱红金边主按钮（空白）",
-      "usage": "主操作按钮底，如「下一关」。中心留空叠文字。",
-      "size": [
-        528,
-        211
-      ],
-      "mode": "RGBA",
-      "size_bytes": 156593,
-      "text_in_image": false
-    },
-    {
-      "name": "button-secondary-jade",
-      "file": "elements/button-secondary-jade.png",
-      "row": 1,
-      "col": 2,
-      "label": "深青玉金边次按钮（空白）",
-      "usage": "次操作按钮底，如「再玩一次」。",
-      "size": [
-        486,
-        207
-      ],
-      "mode": "RGBA",
-      "size_bytes": 141477,
-      "text_in_image": false
-    },
-    {
-      "name": "button-gold",
-      "file": "elements/button-gold.png",
-      "row": 1,
-      "col": 3,
-      "label": "金色确认按钮（空白）",
-      "usage": "确认类按钮底，如「确定」。",
-      "size": [
-        479,
-        204
-      ],
-      "mode": "RGBA",
-      "size_bytes": 148303,
-      "text_in_image": false
-    },
-    {
-      "name": "button-dark",
-      "file": "elements/button-dark.png",
-      "row": 1,
-      "col": 4,
-      "label": "墨色金边按钮（空白）",
-      "usage": "取消 / 退出 / 返回类按钮底。",
-      "size": [
-        481,
-        205
-      ],
-      "mode": "RGBA",
-      "size_bytes": 130584,
-      "text_in_image": false
-    },
-    {
-      "name": "title-tab-red",
-      "file": "elements/title-tab-red.png",
-      "row": 2,
-      "col": 1,
-      "label": "朱红金边标题签（空白）",
-      "usage": "窗口标题签，叠标题文字。",
-      "size": [
-        534,
-        195
-      ],
-      "mode": "RGBA",
-      "size_bytes": 146870,
-      "text_in_image": false
-    },
-    {
       "name": "window-panel",
       "file": "elements/window-panel.png",
       "row": 2,
@@ -102,21 +27,6 @@
       ],
       "mode": "RGBA",
       "size_bytes": 242117,
-      "text_in_image": false
-    },
-    {
-      "name": "icon-button-round",
-      "file": "elements/icon-button-round.png",
-      "row": 2,
-      "col": 3,
-      "label": "圆形图标按钮底（空白）",
-      "usage": "齿轮 / 返回 / 关闭等图标按钮底。",
-      "size": [
-        358,
-        361
-      ],
-      "mode": "RGBA",
-      "size_bytes": 183193,
       "text_in_image": false
     },
     {

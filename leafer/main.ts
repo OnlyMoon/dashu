@@ -1,3 +1,4 @@
+import { spirit } from './spirits'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
@@ -15,7 +16,7 @@ export interface Host extends StoragePort {
   eventer?: object
   reduced?: boolean
 }
-type Menu = 'home' | 'settings' | 'victory' | 'levels' | 'info' | 'restart' | 'leave' | 'clear' | ''
+type Menu = 'spirits' | 'home' | 'settings' | 'victory' | 'levels' | 'info' | 'restart' | 'leave' | 'clear' | ''
 export async function launch(host: Host) {
   const images = await load(host.image),
     game = new Game(host)
@@ -109,7 +110,10 @@ export async function launch(host: Host) {
     node.paint()
   }
   function drawIdle(now: number) {
-    paint(idle, (b) => b.idle(now))
+    paint(idle, (b) => {
+      if (game.spirit === 'cat') b.idle(now)
+      else spirit(b, game.spirit, now, 68, 429, 109)
+    })
     if (!lastIdle) paint(dragon, (b) => b.img('dragon', 283, 144, 95, 79))
     dragon.node.y = (offset + dragon.y + 3 * Math.sin(now / 1600)) * scale
     lastIdle = now || 1
@@ -127,6 +131,7 @@ export async function launch(host: Host) {
   function start(m: Mode, n: number) {
     warningUntil = 0
     game.start(m, n)
+    lastIdle = 0
     move = undefined
     hint = Date.now() + 300
     open('')
@@ -147,14 +152,14 @@ export async function launch(host: Host) {
     if (menu === 'home') {
       b.img('settings', 351, 144, 35)
       buttons.push({ x: 351, y: 144, w: 48, h: 48, action: () => open('settings') })
-      b.text('打书改书', 175, 252, 40, '#ffe29b')
-      b.img('seal', 284, 252, 40, 78)
-      for (const [i, char] of [...'布拉斯'].entries()) b.text(char, 284, 237 + i * 15, 13)
-      b.text('点击兽决 · 全红成书', 195, 308, 15)
+      b.img('dragon', 195, 174, 124, 102)
+      b.text('打书改书', 195, 250, 44, '#ffe29b')
+      b.text('—   布 拉 斯   —', 195, 292, 16, '#ffdc94')
+      b.text('点击兽决 · 全红成书', 195, 331, 14)
       for (const [i, m] of (['classic', 'challenge'] as const).entries()) {
         const y = 480 + i * 102
-        b.img(m, 195, y, 258, 86)
-        b.text(i ? '挑战模式' : '经典模式', 195, y - 9, 22)
+        b.courtButton(195, y, 256, 82, i === 0)
+        b.text(i ? '挑战模式' : '经典模式', 195, y - 10, 22, '#ffe5aa')
         b.text(i ? '7–16 技能 · 100 关' : '第 ' + game.unlocked(m) + ' 关 · 共 30 关', 195, y + 15, 12)
         buttons.push({
           x: 195,
@@ -172,8 +177,8 @@ export async function launch(host: Host) {
     b.c.fillStyle = '#0b071caf'
     b.c.fillRect(0, -offset, 390, height)
     b.panel('board', 14, 142, 362, 560, 96, 96, 96, 0.55)
-    function button(label: string, x: number, y: number, w: number, action?: () => void) {
-      b.panel('pill', x - w / 2, y - 23, w, 46)
+    function button(label: string, x: number, y: number, w: number, action?: () => void, primary = false) {
+      b.courtButton(x, y, w, 46, primary, !!action)
       b.text(label, x, y, 15, action ? '#ffdf92' : '#908593')
       if (action) buttons.push({ x, y, w, h: 46, action })
     }
@@ -200,7 +205,7 @@ export async function launch(host: Host) {
           audio.setEnabled(true)
           start('classic', 1)
         } else start(r.mode, r.stageIndex)
-      })
+      }, true)
     } else if (menu === 'levels') {
       const list = stages[mode],
         unlocked = game.unlocked(mode)
@@ -215,6 +220,7 @@ export async function launch(host: Host) {
             270 + Math.floor(i / 2) * 56,
             135,
             n <= unlocked ? () => start(mode, n) : undefined,
+            n === unlocked,
           )
       }
       button(
@@ -242,6 +248,36 @@ export async function launch(host: Host) {
           : undefined,
       )
       button('返回', 195, 620, 150, home)
+    } else if (menu === 'spirits') {
+      b.text('灵宠外观',195,219,23,'#ffe49c')
+      b.text('外观不影响出书流派和技能概率',195,254,12)
+      for (const [i,id] of (['cat','fox','phoenix'] as const).entries()){
+        const x=95+i*100
+        if(id==='cat'){
+          b.c.save()
+          b.c.translate(x-47,350-425*.7)
+          b.c.scale(.7,.7)
+          b.idle(0)
+          b.c.restore()
+        }else spirit(b,id,0,x,350,105)
+        const selected=game.progress.spirit===id
+        b.text(['灵猫','九尾灵狐','玄羽神凰'][i],x,427,15,selected?'#ffd269':'#fff5db')
+        b.text(['物理型','法术型','肉盾型'][i],x,452,12,'#f4dbb8')
+        if(selected)b.text('已选',x,477,12,'#ffd269')
+        buttons.push({x,y:385,w:99,h:200,action:()=>{
+          game.progress.spirit=id
+          game.persist()
+          lastIdle=0
+          back()
+        }})
+      }
+      button((game.progress.spirit?'':'✓  ')+'随机 · 灵猫或神凰',195,534,230,()=>{
+        delete game.progress.spirit
+        game.persist()
+        lastIdle=0
+        back()
+      })
+      button('返回',195,606,150,back)
     } else if (menu === 'settings') {
       b.text('设置', 195, 235, 24)
       button('音效 ' + (progress.sound ? '开' : '关'), 195, 320, 215, () => {
@@ -255,7 +291,7 @@ export async function launch(host: Host) {
         button('返回主页', 195, 460, 215, () => open('leave'))
       }
       button('清除本地数据', 195, 530, 215, () => open('clear'))
-      button(game.atHome ? '返回主页' : '继续游戏', 195, 608, 180, game.atHome ? home : back)
+      button(game.atHome ? '返回主页' : '继续游戏', 195, 608, 180, game.atHome ? home : back, !game.atHome)
     } else if (menu === 'info' && info) {
       b.icon(info, 195, 250, 70)
       b.text(info.name, 195, 315, 21)
@@ -281,6 +317,7 @@ export async function launch(host: Host) {
       tileDirty = true
       panel.node.x = left + panel.x * scale
     }
+    if (x > 5 && x < 129 && y > 350 && y < 521) return open('spirits')
     if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
       const i = Math.floor((x - 16) / 121)
       if ((x - 16) % 121 > 116) return
@@ -338,7 +375,7 @@ export async function launch(host: Host) {
     if (menu) {
       if (menu === 'victory') {
         if (!host.reduced && now - lastVictoryFrame >= 32) {
-          paint(tiles, (b) => victoryIdle(b, now - victoryStart))
+          paint(tiles, (b) => victoryIdle(b, now - victoryStart, game.spirit))
           lastVictoryFrame = now
         }
         return

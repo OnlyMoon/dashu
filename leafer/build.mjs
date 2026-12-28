@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { mkdir, copyFile, writeFile } from 'node:fs/promises'
+import { mkdir, copyFile, writeFile, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 const root = 'leafer/dist'
 const common = { bundle: true, minify: true, target: 'es2020' }
@@ -14,6 +14,8 @@ for (const platform of ['wx', 'tt']) {
     alias: { 'leafer-game': '@leafer-game/miniapp' },
     define: { miniAPI: platform },
   })
+  // This directory is generated exclusively from paths.json. Drop retired assets on rebuild.
+  await rm(dir + '/assets', { recursive: true, force: true })
   for (const path of Object.values(paths)) {
     await mkdir(dirname(dir + '/' + path), { recursive: true })
     await copyFile(path, dir + '/' + path)

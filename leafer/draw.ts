@@ -66,6 +66,17 @@ export class Brush {
           )
       }
   }
+  courtButton(x: number, y: number, w: number, h: number, primary = false, enabled = true) {
+    this.c.save()
+    if (!enabled) this.c.globalAlpha *= 0.42
+    if (primary) {
+      const height = h * 1.32
+      this.panel('round', x - w * 0.55, y - height / 2, w * 1.1, height, 105, 105, 0, height / 156)
+    } else {
+      this.panel('board', x - w / 2, y - h / 2, w, h, 96, 96, 96, Math.min(0.34, h / 280))
+    }
+    this.c.restore()
+  }
   icon(s: Skill, x: number, y: number, w = 41) {
     const { padding, columns, tile, gap } = data.iconAtlas
     this.c.drawImage(
@@ -138,11 +149,11 @@ export class Brush {
     this.img('platform', 68, 486, 139, 120)
     this.panel('pill', 29, 354, 78, 26)
     this.text(rules.bookCategoryLabels[r.attackType] + '流', 68, 367, 10)
-    this.text('灵 宠', 68, 490, 13)
+    this.text(game.spirit === 'cat' ? '灵猫 ›' : game.spirit === 'fox' ? '九尾灵狐 ›' : '玄羽神凰 ›', 68, 490, 12)
     this.text(s.n + ' 技能', 68, 506, 11)
     this.panel('round', 16, 602, 86, 26, 105, 105, 0, 26 / 156)
     this.text('第 ' + (r.usedBooks + 1) + ' 轮', 59, 615, 10)
-    this.panel('pill', 281, 602, 94, 26)
+    this.courtButton(328, 615, 94, 26, true)
     this.text('换一批', 328, 615, 11)
     r.cards.forEach((s, i) => this.card(s, 74 + i * 121, 692))
   }
