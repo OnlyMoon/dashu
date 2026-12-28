@@ -1,6 +1,8 @@
 import type { Brush } from './draw'
 import { Game, stages } from './model'
-import { spirit } from './spirits'
+import { victoryIdle } from './victory-idle'
+import { portrait } from './victory-layers'
+import { shadePortrait } from './victory'
 
 const types = ['全部', '攻击型', '法术型', '肉盾型']
 const pets = [
@@ -15,30 +17,7 @@ const pets = [
   { name: '应龙', type: 1 },
   { name: '朱雀', type: 1 },
 ]
-const profiles = [
-  {
-    intro: ['月下而生的灵猫，身姿灵动，擅长物理攻击，', '以凌厉的连击闻名三界。'],
-    position: '物理输出 · 高爆发',
-    trait: '物理主书丰富，成型速度快',
-    books: ['高级连击', '高级必杀', '高级偷袭', '高级夜战', '高级吸血'],
-    story: ['每逢月圆，灵猫便踏着月影来到湖畔。', '花瓣落水前，她已掠过九重宫阙。'],
-  },
-  {
-    intro: ['来自青丘的狐灵，善于凝聚月华，', '以灵动的法术迎击强敌。'],
-    position: '法术输出 · 群攻',
-    trait: '狐尾聚灵，擅长法术连击',
-    books: ['高级法连', '高级法暴', '高级法波', '高级魔心', '高级感知'],
-    story: ['青丘的薄雾里，藏着一盏不灭的灯。', '狐灵将它化作法球，为旅人照亮归途。'],
-  },
-  {
-    intro: ['赤羽如霞的凤灵，以羽翼凝成护盾，', '守护身后的同伴。'],
-    position: '前排守护 · 高生存',
-    trait: '羽甲护身，擅长持久作战',
-    books: ['高级防御', '高级强壮', '高级招架', '高级反震', '高级神佑'],
-    story: ['神凰曾以一身赤羽，挡住天外流火。', '从此每当暮色降临，金羽便照亮宫门。'],
-  },
-]
-const tabs = ['基本信息', '技能池', '出书规则', '传记']
+const roles = ['cat', 'fox', 'phoenix'] as const
 const gold = '#ffe4a2'
 type Hit = { x: number; y: number; w: number; h: number; action: () => void }
 type Go = (target: 'home' | 'codex' | 'settings' | 'classic' | 'challenge') => void
@@ -46,7 +25,6 @@ type Go = (target: 'home' | 'codex' | 'settings' | 'classic' | 'challenge') => v
 export class MoonMenu {
   selected = 0
   filter = 0
-  tab = 0
   notice = ''
   constructor(
     private go: Go,
@@ -56,6 +34,53 @@ export class MoonMenu {
     this.selected = index
     this.notice = ''
     this.refresh()
+  }
+  // The base holds the sky and the stationary lower pages. Only the middle
+  // canvas repaints each tick, using the exact pose and particles from victory.
+  stage(b: Brush, gallery: boolean, height: number, elapsed?: number) {
+    const c = b.c
+    const role = roles[this.selected]
+    const left = gallery ? (390 * 376) / 960 : 0
+    const width = 390 - left
+    const zoom = gallery ? Math.min(width / 350, height / 600) : Math.min(1.16, height / 740)
+    const ground = gallery ? height * 0.49 + zoom * 162 : height * 0.557
+    c.save()
+    c.translate(0, (844 - height) / 2)
+    if (elapsed === undefined) {
+      c.fillStyle = '#160e30'
+      c.fillRect(0, 0, 390, height)
+      const skyHeight = Math.max(height, width * 1.5)
+      b.img('victorySky', left + width / 2, skyHeight / 2, skyHeight / 1.5, skyHeight)
+      const shade = c.createLinearGradient(0, 0, 0, height)
+      shade.addColorStop(0, '#150d3099')
+      shade.addColorStop(0.32, '#150d3000')
+      shade.addColorStop(0.65, '#150d3044')
+      shade.addColorStop(1, '#100a23')
+      c.fillStyle = shade
+      c.fillRect(0, 0, 390, height)
+    }
+    c.beginPath()
+    c.rect(left, 0, width, height)
+    c.clip()
+    c.translate(left + width / 2, ground)
+    c.scale(zoom, zoom)
+    c.translate(-195, -483)
+    if (elapsed !== undefined) victoryIdle(b, elapsed, role)
+    else if (role === 'cat') {
+      c.beginPath()
+      c.rect(0, 524, 390, 101 + height / zoom)
+      c.clip()
+      portrait(b, 0)
+      shadePortrait(c)
+      // The settlement scene ends in solid ink at y=625. Feather it into the
+      // sky below the book when there is no score panel over the edge.
+      const fade = c.createLinearGradient(0, 625, 0, 731)
+      fade.addColorStop(0, '#100a23')
+      fade.addColorStop(1, '#100a2300')
+      c.fillStyle = fade
+      c.fillRect(0, 625, 390, 106)
+    } else b.img('gold_ring', 195, 497, 239, 38)
+    c.restore()
   }
   draw(b: Brush, game: Game, gallery: boolean, height: number, buttons: Hit[]) {
     const c = b.c
@@ -93,7 +118,7 @@ export class MoonMenu {
       c.restore()
     }
     function sprite(
-      key: 'ornaments' | 'cards' | 'companions',
+      key: 'ornaments' | 'cards',
       u: number,
       v: number,
       w: number,
@@ -150,9 +175,8 @@ export class MoonMenu {
       c.fillRect(-3, -3, 6, 6)
       c.restore()
     }
-    const pet = pets[this.selected],
-      profile = profiles[this.selected]
-    const available = profiles
+    const pet = pets[this.selected]
+    const available = roles
       .map((_, i) => i)
       .filter((i) => !gallery || !this.filter || pets[i].type === this.filter)
     const cycle = (dir: number) =>
@@ -181,24 +205,6 @@ export class MoonMenu {
       text(types[kind], x + (gallery ? 12 : 0), y, h * 0.65, '#ffe9c4', w - (gallery ? 42 : 10))
     }
     if (!gallery) {
-      const top = Math.max(0, H * 0.055)
-      c.fillStyle = '#100d23'
-      c.fillRect(0, 0, 592, H)
-      const artH = (H - top) * 1.055,
-        artW = Math.max(592, (artH * 853) / 1844)
-      if (this.selected === 0) b.img('moon', 296, top + artH / 2, artW, artH)
-      else
-        sprite(
-          'companions',
-          this.selected === 1 ? 0 : 630,
-          0,
-          623,
-          1254,
-          296,
-          top + (H - top) / 2,
-          Math.max(592, (H - top) / 2),
-          H - top,
-        )
       const fade = c.createLinearGradient(0, 650 * s, 0, H)
       fade.addColorStop(0, '#150e2800')
       fade.addColorStop(0.2, '#150e2855')
@@ -220,7 +226,6 @@ export class MoonMenu {
         hit(x, y, 89, 96, () => {
           if (i === 0) {
             this.filter = 0
-            this.tab = 0
             this.go('codex')
           } else notice(label + '暂未开放')
         })
@@ -249,7 +254,7 @@ export class MoonMenu {
         arrow(x, 789 * s, sign)
         hit(x, 789 * s, 86, 90, () => cycle(sign))
       }
-      profiles.forEach((_, i) => {
+      roles.forEach((_, i) => {
         const x = 296 + (i - 1) * 22
         dot(x, 867 * s, 6, this.selected === i ? '#ffda89' : '#d6c5e448')
         hit(x, 867 * s, 22, 38, () => this.choose(i))
@@ -270,32 +275,7 @@ export class MoonMenu {
         hit(296, y, 486, 118 * s, () => this.go(mode))
       })
     } else {
-      const bg = b.images.codex
-      const split = 693 * s
-      // The painted panels extend vertically on phones. Keep the face at its natural aspect ratio.
-      c.drawImage(bg, 0, 0, 960, H)
-      c.save()
-      c.beginPath()
-      c.rect(376, 0, 584, split)
-      c.clip()
-      if (this.selected === 0) {
-        const k = Math.min(s, 1.56)
-        c.drawImage(bg, 376, 0, 584, 693, 668 - 292 * k, 0, 584 * k, split)
-      } else {
-        const w = Math.max(584, split * 0.66)
-        sprite(
-          'companions',
-          this.selected === 1 ? 0 : 630,
-          0,
-          623,
-          Math.min(1040, (623 * split) / w),
-          668,
-          split / 2,
-          w,
-          split,
-        )
-      }
-      c.restore()
+      box(-18, 114 * s, 392, 1067 * s, 18, '#2c1b41dc', '#aa8299', 1.5)
       const line = '#ca9c8377',
         fs = s > 1.2 ? 1.21 : 1
       box(-24, -4, 137, 82 * s, 38, '#4a34648a', '#e2b784', 2)
@@ -305,12 +285,12 @@ export class MoonMenu {
       dot(287, 39 * s, 21, '#e6c083')
       dot(287, 39 * s, 19, '#392347')
       text('?', 287, 39 * s, 27, gold)
-      hit(287, 39 * s, 72, 76 * s, () => notice('选择已解锁灵宠，查看资料和推荐兽诀'))
+      hit(287, 39 * s, 72, 76 * s, () => notice('点击已解锁的灵宠，查看待机动作'))
       c.fillStyle = line
       c.fillRect(100, 114 * s, 1.5, 1067 * s)
       c.fillRect(116, 169 * s, 244, 1.5)
       text('灵宠图鉴', 173, 145 * s, 22 * fs, '#fff0e4', 123)
-      text(profiles.length + ' / ' + pets.length, 325, 145 * s, 22 * fs)
+      text(roles.length + ' / ' + pets.length, 325, 145 * s, 22 * fs)
       types.forEach((type, i) => {
         const y = (163 + i * 94) * s,
           chosen = i === this.filter
@@ -346,7 +326,7 @@ export class MoonMenu {
         const x = 175 + (slot % 2) * 127,
           y = (278 + Math.floor(slot / 2) * 194) * s
         slot++
-        const locked = i >= profiles.length,
+        const locked = i >= roles.length,
           active = i === this.selected
         const h = Math.min(174 * s, 238),
           w = 109,
@@ -389,72 +369,14 @@ export class MoonMenu {
         c.restore()
         hit(x, y, w + 8, h + 6, () => (locked ? notice(entry.name + '尚未解锁') : this.choose(i)))
       })
-      text(pet.name, 488, 139 * s, 38, gold, 194, true)
-      badge(467, 191 * s, 114, 31 * fs, pet.type)
-      c.save()
-      c.shadowColor = '#ff8742'
-      c.shadowBlur = 12
-      box(860, 135 * s - 32, 68, 64, 32, '#44223b94', '#dba460', 2)
-      c.fillStyle = gold
-      c.font = 'italic bold 46px Georgia,serif'
-      c.textAlign = 'center'
-      c.fillText('SSR', 893, 135 * s + 16)
-      c.restore()
+      text(pet.name, 668, 151 * s, 46 * fs, gold, 340, true)
+      badge(668, 214 * s, 136, 34 * fs, pet.type)
       if (available.length > 1)
         for (const dir of [-1, 1]) {
           const x = dir < 0 ? 416 : 923
-          arrow(x, 378 * s, dir, 1.35)
-          hit(x, 378 * s, 75, 116 * s, () => cycle(dir))
+          arrow(x, 650 * s, dir, 1.35)
+          hit(x, 650 * s, 75, 116 * s, () => cycle(dir))
         }
-      box(402, split, 536, 49 * s, 17, '#322042', '#b78680', 1.5)
-      tabs.forEach((name, i) => {
-        const x = 470 + i * 134,
-          y = 717 * s,
-          active = this.tab === i
-        if (active) box(x - 67, split, 134, 49 * s, 18, '#ffd389', '#ffeabe', 2)
-        else if (i) {
-          c.fillStyle = line
-          c.fillRect(x - 67, y - 11 * s, 1, 22 * s)
-        }
-        text(name, x, y, 21 * fs, active ? '#46233a' : '#ffeede', 124)
-        hit(x, y, 134, 57 * s, () => {
-          this.tab = i
-          this.refresh()
-        })
-      })
-      const size = 160 * fs
-      sprite('cards', 1050, 729, 398, 357, 491, 891 * s, 181 * fs, 146 * fs)
-      if (this.selected === 0) sprite('cards', 729, 716, 310, 355, 482, 853 * s, size * 0.88, size)
-      else spirit(b, this.selected === 1 ? 'fox' : 'phoenix', 0, 490, 850 * s, 192 * fs)
-      const lines =
-        this.tab === 3
-          ? profile.story
-          : this.tab === 2
-            ? ['每轮从三本兽诀中选一本打书。', '全红即可通关，外观不影响概率。']
-            : this.tab === 1
-              ? ['推荐兽诀见下方，实际出书', '由关卡流派和技能规则决定。']
-              : profile.intro
-      lines.forEach((str, i) => text(str, 764, (775 + 26 * i) * s, 17 * fs, '#f6e3ee', 340))
-      ;[
-        ['类型', types[pet.type]],
-        ['定位', profile.position],
-        ['特点', profile.trait],
-      ].forEach(([key, val], i) => {
-        const y = (847 + 38 * i) * s
-        text(key, 637, y, 19 * fs, gold)
-        if (i === 0) emblem(pet.type, 701, y, 26 * fs)
-        text(val, i === 0 ? 762 : 797, y, 17 * fs, '#fff0df', 248)
-        c.fillStyle = '#d8bfd415'
-        c.fillRect(594, y - 22 * s, 332, 2)
-      })
-      box(406, 970 * s, 530, 184 * s, 16, '#4c2d580f', line)
-      text('核心主书（推荐组合）', 530, 993 * s, 21 * fs, gold, 241, true)
-      profile.books.forEach((book, i) => {
-        const x = 472 + 101 * i
-        sprite('ornaments', 39 + i * 237, 958, 230, 228, x, 1062 * s, 83, 83)
-        box(x - 43, 1121 * s - 14 * fs, 86, 28 * fs, 7, '#24162e96')
-        text(book, x, 1121 * s, 17 * fs, gold, 86)
-      })
     }
     if (this.notice) {
       const w = gallery ? 960 : 592

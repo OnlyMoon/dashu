@@ -1,10 +1,7 @@
 {
   "classes": "assets/moon/classes.webp",
-  "moon": "assets/moon/moon.webp",
-  "codex": "assets/moon/codex.webp",
   "ornaments": "assets/moon/ornaments.webp",
   "cards": "assets/moon/cards.webp",
-  "companions": "assets/moon/companions.webp",
   "spirits": "assets/court/spirits.webp",
   "palace": "assets/court/palace.jpg",
   "cat": "assets/court/cat-idle.webp",

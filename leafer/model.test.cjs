@@ -157,11 +157,35 @@ test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对�
   assert.equal(menu.selected, 1)
   tap(true, 50, 445)
   assert.equal(menu.selected, 2)
-  tap(true, 870, 717)
-  assert.equal(menu.tab, 3)
+  tap(true, 51, 163)
+  tap(true, 923, 650)
+  assert.equal(menu.selected, 1)
   tap(true, 57, 65, 2080)
   tap(false, 296, 983)
   tap(false, 296, 1115)
   assert.deepEqual(targets, ['codex', 'home', 'classic', 'challenge'])
   assert.equal(store.read(), saved)
+})
+
+test('主页和图鉴在首轮结束后继续用结算图层播放三只灵宠', () => {
+  const menu = new MoonMenu(() => {}, () => {})
+  const images = { victoryParts: {}, spirits: {}, phoenix: {} }
+  for (const [i, key] of ['victoryParts', 'spirits', 'phoenix'].entries()) {
+    menu.selected = i
+    for (const gallery of [false, true]) {
+      const frame = (elapsed) => {
+        const poses = []
+        const c = new Proxy({
+          globalAlpha: 1,
+          drawImage(image) { if (image === images[key]) poses.push('part') },
+          rotate(angle) { poses.push(angle) },
+          createLinearGradient() { return { addColorStop() {} } },
+        }, { get: (o, k) => o[k] ?? (() => {}) })
+        menu.stage({ c, images, img() {} }, gallery, 844, elapsed)
+        assert.ok(poses.includes('part'))
+        return poses
+      }
+      assert.notDeepEqual(frame(8400), frame(9100))
+    }
+  }
 })

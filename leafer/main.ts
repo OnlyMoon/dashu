@@ -70,6 +70,8 @@ export async function launch(host: Host) {
     hit = false,
     finished = false
   let buttons: { x: number; y: number; w: number; h: number; action: () => void }[] = []
+  const moonStart = Date.now()
+  let lastMoonFrame = -Infinity
   let noticeTimer: ReturnType<typeof setTimeout>
   const moon = new MoonMenu((next) => {
     moon.notice = ''
@@ -343,19 +345,26 @@ export async function launch(host: Host) {
   function frame() {
     const now = Date.now(),
       age = now - started
+    const moonPage = menu === 'home' || menu === 'codex'
+    const gallery = menu === 'codex'
     if (dirty) {
       paint(
         base,
         (b) => {
-          if (!game.atHome) b.board(game)
+          if (moonPage) moon.stage(b, gallery, height)
+          else if (!game.atHome) b.board(game)
         },
-        menu !== 'home' && menu !== 'codex',
+        !moonPage,
       )
       for (const l of [idle, dragon, panel, tiles]) l.node.visible = !game.atHome
       if (!game.atHome) paint(panel, (b) => b.skillPanel(game))
       panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
       if (game.atHome) lastIdle = 0
+      if (moonPage) {
+        tiles.node.visible = true
+        lastMoonFrame = -Infinity
+      }
       if (menu === 'victory') {
         // Cache the illustration, scores and buttons beneath the moving parts.
         paint(base, dialog)
@@ -368,6 +377,13 @@ export async function launch(host: Host) {
       tileDirty = true
     }
     if (menu) {
+      if (moonPage) {
+        if (now - lastMoonFrame >= 32) {
+          paint(tiles, (b) => moon.stage(b, gallery, height, now - moonStart))
+          lastMoonFrame = now
+        }
+        return
+      }
       if (menu === 'victory') {
         if (!host.reduced && now - lastVictoryFrame >= 32) {
           paint(tiles, (b) => victoryIdle(b, now - victoryStart, game.spirit))
