@@ -258,9 +258,14 @@ export class MoonMenu {
         const y = (983 + 132 * i) * s
         sprite('ornaments', 10, i ? 350 : 34, 1234, i ? 289 : 315, 296, y, 512 - 9 * i, (i ? 125 : 135) * s)
         text(i ? '挑战模式' : '经典模式', 264, y - 15 * s, 42, '#fff0c4', 230, true)
+        const classicDone =
+          mode === 'classic' &&
+          stages.classic.every((stage: { index: number }) => game.progress.classic[stage.index])
         const sub = i
           ? '7–16 技能 · ' + stages.challenge.length + ' 关'
-          : '第 ' + game.unlocked(mode) + ' 关 · 共 ' + stages.classic.length + ' 关'
+          : classicDone
+            ? '已通关 ' + stages.classic.length + ' 关 · 点击重玩'
+            : '第 ' + game.unlocked(mode) + ' 关 · 共 ' + stages.classic.length + ' 关'
         text(sub, 263, y + 29 * s, 20, '#fff2d7', 252)
         hit(296, y, 486, 118 * s, () => this.go(mode))
       })

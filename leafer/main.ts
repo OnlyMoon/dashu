@@ -59,7 +59,6 @@ export async function launch(host: Host) {
     hint = 0,
     lastIdle = 0
   let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : '',
-    mode: Mode = 'classic',
     page = 0,
     info: Skill | undefined
   let victoryStart = 0, lastVictoryFrame = -Infinity
@@ -74,10 +73,11 @@ export async function launch(host: Host) {
   let noticeTimer: ReturnType<typeof setTimeout>
   const moon = new MoonMenu((next) => {
     moon.notice = ''
-    if (next === 'classic' || next === 'challenge') {
-      mode = next
-      open('levels')
-    } else open(next)
+    if (next === 'classic') {
+      const index = game.unlocked('classic')
+      start('classic', game.progress.classic[index] ? 1 : index)
+    } else if (next === 'challenge') open('levels')
+    else open(next)
   }, () => {
     dirty = true
     clearTimeout(noticeTimer)
@@ -142,7 +142,7 @@ export async function launch(host: Host) {
     menu = next
     if ([previous, next].some((m) => m === 'home' || m === 'codex')) resize()
     dirty = true
-    if (next === 'levels') page = Math.floor((game.unlocked(mode) - 1) / 10)
+    if (next === 'levels') page = Math.floor((game.unlocked('challenge') - 1) / 10)
   }
   function start(m: Mode, n: number) {
     warningUntil = 0
@@ -202,19 +202,19 @@ export async function launch(host: Host) {
         } else start(r.mode, r.stageIndex)
       }, true)
     } else if (menu === 'levels') {
-      const list = stages[mode],
-        unlocked = game.unlocked(mode)
-      b.text(mode === 'classic' ? '经典模式' : '挑战 · 第 ' + (page + 1) + ' 大关', 195, 207, 21)
+      const list = stages.challenge,
+        unlocked = game.unlocked('challenge')
+      b.text('挑战 · 第 ' + (page + 1) + ' 大关', 195, 207, 21)
       for (let i = 0; i < 10; i++) {
         const n = page * 10 + i + 1,
-          record = progress[mode][n]
+          record = progress.challenge[n]
         if (list[n - 1])
           button(
             '第 ' + n + ' 关' + (record?.perfect ? ' ★' : record ? ' ✓' : n > unlocked ? ' · 锁' : ''),
             123 + (i % 2) * 144,
             270 + Math.floor(i / 2) * 56,
             135,
-            n <= unlocked ? () => start(mode, n) : undefined,
+            n <= unlocked ? () => start('challenge', n) : undefined,
             n === unlocked,
           )
       }
