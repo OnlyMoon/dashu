@@ -77,19 +77,45 @@ export class Brush {
     }
     this.c.restore()
   }
+  // arcTo works on mini-game canvases that lack roundRect.
+  private iconPath(x: number, y: number, size: number) {
+    const c = this.c,
+      half = size / 2,
+      radius = size * 0.18
+    const l = x - half,
+      r = x + half,
+      t = y - half,
+      b = y + half
+    c.beginPath()
+    c.moveTo(l + radius, t)
+    c.arcTo(r, t, r, b, radius)
+    c.arcTo(r, b, l, b, radius)
+    c.arcTo(l, b, l, t, radius)
+    c.arcTo(l, t, r, t, radius)
+    c.closePath()
+  }
   icon(s: Skill, x: number, y: number, w = 41) {
+    if (w <= 0) return
     const { padding, columns, tile, gap } = data.iconAtlas
-    this.c.drawImage(
+    // Skip the uneven outer rim without changing the atlas stride.
+    const c = this.c,
+      inset = 2
+    c.save()
+    this.iconPath(x, y, w)
+    c.clip()
+    c.imageSmoothingEnabled = true
+    c.drawImage(
       this.images.atlas,
-      padding + (s.icon % columns) * (tile + gap),
-      padding + Math.floor(s.icon / columns) * (tile + gap),
-      tile,
-      tile,
+      padding + (s.icon % columns) * (tile + gap) + inset,
+      padding + Math.floor(s.icon / columns) * (tile + gap) + inset,
+      tile - 2 * inset,
+      tile - 2 * inset,
       x - w / 2,
       y - w / 2,
       w,
       w,
     )
+    c.restore()
     if (s.tier === 'sp') this.text('特', x + 13, y - 12, 10, '#ffe272')
   }
   card(s: Skill, x: number, y: number) {
@@ -187,17 +213,17 @@ export class Brush {
         idx = gaps.slice(0, i).filter((v) => v === n).length
       const end = n > 0 && n % 4 === 0,
         p = cell(end ? n - 1 : n),
-        x = p.x + (end ? 23.5 : n === 0 ? -23.5 : -27),
+        x = p.x + (end ? 27.4 : -27.4),
         y = p.y + (idx - (same - 1) / 2) * 13
       c.save()
       c.translate(x, y)
       const k = clamp((t - i * 90) / 180)
       c.scale(k, k)
+      // 54.8 pitch minus 41 icon width leaves a 13.8-unit gap.
+      this.iconPath(0, 0, 12.5)
       c.fillStyle = '#ffcf6a'
-      c.fillRect(-8, -8, 16, 16)
-      c.fillStyle = '#140a1e'
-      c.fillRect(-7, -7, 14, 14)
-      this.icon(cards[i], 0, 0, 13)
+      c.fill()
+      this.icon(cards[i], 0, 0, 11)
       c.restore()
     })
   }
