@@ -1,5 +1,5 @@
 import { enter, phase, motes, glint } from './ui-motion'
-import { court } from './dialogs'
+import { court, control, ornament } from './dialogs'
 import type { Brush } from './draw'
 import { Game, stages, names, classes, roles } from './model'
 import { spirit } from './spirits'
@@ -20,7 +20,11 @@ type Go = (target: 'album' | 'ziling' | 'home' | 'codex' | 'settings' | 'classic
 
 export class MoonMenu {
   selected = 0
-  filter = 0
+  private scroll = 0
+  private readonly maxScroll = (pets.length - 5) * 75
+  pan(dx: number) {
+    this.scroll = Math.max(0, Math.min(this.maxScroll, this.scroll + dx))
+  }
   notice = ''
   constructor(
     private go: Go,
@@ -39,20 +43,21 @@ export class MoonMenu {
     layer: 'sky' | 'pet' | 'both' = 'both',
     changeAge = Infinity,
   ) {
-    const ms = gallery ? 0 : elapsed % 4800
+    const ms = elapsed % 4800
     const c = b.c
     const role = roles[this.selected]
-    const left = gallery ? (390 * 376) / 960 : 0
-    const width = 390 - left
-    const zoom = gallery ? Math.min(width / 350, height / 600) : Math.min(1.16, height / 740)
-    const ground = gallery ? height * 0.49 + zoom * 162 : height * 0.557
+    // Keep the cat's edge-to-edge book at least as wide as the viewport.
+    const extra = Math.min(1.3, (height - 680) / 164)
+    const galleryZoom = role === 'cat' ? 1 + 0.33 * extra : 0.83 + 0.34 * extra
+    const zoom = gallery ? galleryZoom : Math.min(1.16, height / 740)
+    const ground = gallery ? height - 315 - 73 * extra : height * 0.557
     c.save()
     c.translate(0, (844 - height) / 2)
     if (layer !== 'pet') {
       c.fillStyle = '#160e30'
       c.fillRect(0, 0, 390, height)
-      const skyHeight = Math.max(height, width * 1.5)
-      b.img('palace', left + width / 2 + (gallery ? 55 : 0), skyHeight / 2, skyHeight / 1.5, skyHeight)
+      const skyHeight = Math.max(height, 390 * 1.5)
+      b.img('palace', 195, skyHeight / 2, skyHeight / 1.5, skyHeight)
       const shade = c.createLinearGradient(0, 0, 0, height)
       shade.addColorStop(0, '#150d3099')
       shade.addColorStop(0.32, '#150d3000')
@@ -66,13 +71,13 @@ export class MoonMenu {
       return
     }
     c.beginPath()
-    c.rect(left, 0, width, height)
+    c.rect(0, 0, 390, height)
     c.clip()
     if (layer === 'pet') {
       motes(b, elapsed, 42, height * 0.64)
       enter(c, 195, ground, phase(changeAge, 0, 360), 10, 16, 0.985)
     }
-    c.translate(left + width / 2, ground)
+    c.translate(195, ground)
     c.scale(zoom, zoom)
     c.translate(-195, -483)
     if (role === 'cat') {
@@ -98,7 +103,7 @@ export class MoonMenu {
     changeAge = Infinity,
   ) {
     const c = b.c
-    const unit = 390 / (gallery ? 960 : 592),
+    const unit = gallery ? 1 : 390 / 592,
       H = height / unit,
       s = H / 1280
     c.save()
@@ -190,20 +195,10 @@ export class MoonMenu {
       c.restore()
     }
     const pet = pets[this.selected]
-    const available = roles
-      .map((_, i) => i)
-      .filter((i) => !gallery || !this.filter || pets[i].type === this.filter)
-    const cycle = (dir: number) =>
-      this.choose(available[(available.indexOf(this.selected) + dir + available.length) % available.length])
+    const cycle = (dir: number) => this.choose((this.selected + dir + roles.length) % roles.length)
     const notice = (msg: string) => {
       this.notice = msg
       this.refresh()
-    }
-    function emblem(kind: number, x: number, y: number, size: number, opacity = 1) {
-      c.save()
-      c.globalAlpha *= opacity
-      c.drawImage(b.images.classes, 120 * (kind - 1), 0, 120, 120, x - size / 2, y - size / 2, size, size)
-      c.restore()
     }
     function badge(x: number, y: number, w: number, h: number, kind: number) {
       box(x - w / 2, y - h / 2, w, h, h / 2, '#802f36df', '#e9ae70', 1.5)
@@ -215,8 +210,7 @@ export class MoonMenu {
         c.fillRect(-3, -3, 6, 6)
         c.restore()
       }
-      if (gallery) emblem(kind, x - 35, y, 24)
-      text(types[kind], x + (gallery ? 12 : 0), y, h * 0.65, '#ffe9c4', w - (gallery ? 42 : 10))
+      text(types[kind], x, y, h * 0.65, '#ffe9c4', w - 10)
     }
     if (!gallery) {
       const fade = c.createLinearGradient(0, 650 * s, 0, H)
@@ -228,24 +222,19 @@ export class MoonMenu {
       c.fillRect(0, 650 * s, 592, H)
       court(b, 'gear', 545, 110 * s, 55)
       hit(545, 110 * s, 76, 76, () => this.go('settings'))
-      ;['图鉴', '成就', '仙途', '任务'].forEach((label, i) => {
-        const x = i < 2 ? 63 : 535,
-          y = (252 + (i % 2) * 106) * s
+      ;['图鉴', '成就'].forEach((label, i) => {
+        const x = i === 0 ? 63 : 529,
+          y = 252 * s
         c.save()
-        enter(c, x, y, phase(age, 65 + (i % 2) * 75, 380), 0, i < 2 ? -32 : 32, 0.82)
+        enter(c, x, y, phase(age, 65 + (i % 2) * 75, 380), 0, i === 0 ? -32 : 32, 0.82)
         sprite('ornaments', 39 + 295 * i, 642, 290, 295, x, y, 79, 92)
         text(label, x, y + 27, 18, gold)
-        if (i !== 1) {
-          dot(x + 30, y - 35, 8, gold)
-          dot(x + 30, y - 35, 7, '#ef5344')
-        }
         c.restore()
         hit(x, y, 89, 96, () => {
           if (i === 0) {
-            this.filter = 0
+            this.scroll = Math.min(this.maxScroll, Math.max(0, this.selected - 2) * 75)
             this.go('codex')
-          } else if (i === 1) this.go('album')
-          else notice(label + '暂未开放')
+          } else this.go('album')
         })
       })
       const shade = c.createRadialGradient(296, 801 * s, 12, 296, 801 * s, 210)
@@ -300,125 +289,92 @@ export class MoonMenu {
         hit(296, y, 486, 118 * s, () => this.go(mode))
       })
     } else {
-      box(-18, 114 * s, 392, 1067 * s, 18, '#2c1b41dc', '#aa8299', 1.5)
-      const line = '#ca9c8377',
-        fs = s > 1.2 ? 1.21 : 1
-      court(b, 'back', 61, 39 * s, 68)
-      hit(57, 40 * s, 115, 80 * s, () => this.go('home'))
-      text('图鉴', 193, 39 * s, 43 * fs, gold, 106, true)
-      dot(287, 39 * s, 21, '#e6c083')
-      dot(287, 39 * s, 19, '#392347')
-      text('?', 287, 39 * s, 27, gold)
-      hit(287, 39 * s, 72, 76 * s, () => notice('点击已解锁的灵宠，查看立绘'))
-      c.fillStyle = line
-      c.fillRect(100, 114 * s, 1.5, 1067 * s)
-      c.fillRect(116, 169 * s, 244, 1.5)
-      text('灵宠图鉴', 173, 145 * s, 22 * fs, '#fff0e4', 123)
-      text(roles.length + Number(game.ziling) + ' / ' + pets.length, 325, 145 * s, 22 * fs)
-      types.forEach((type, i) => {
-        const y = (163 + i * 94) * s,
-          chosen = i === this.filter
-        if (chosen) {
-          const g = c.createLinearGradient(0, y - 36 * s, 0, y + 36 * s)
-          g.addColorStop(0, '#ffce81')
-          g.addColorStop(0.5, '#ffe3aa')
-          g.addColorStop(1, '#eeb768')
-          c.save()
-          c.shadowBlur = 15
-          c.shadowColor = '#ffa02f'
-          c.fillStyle = g
-          c.fillRect(0, y - 35 * s, 100, 70 * s)
-          c.restore()
-          c.fillStyle = '#ffe4ac'
-          c.beginPath()
-          c.moveTo(99, y - 8)
-          c.lineTo(105, y)
-          c.lineTo(99, y + 8)
-          c.fill()
-        }
-        const ink = chosen ? '#46263d' : '#eee3f5'
-        if (i) emblem(i, 51, y - 17 * s, 36 * fs)
-        text(type, 51, y + (i ? 17 * s : 0), (chosen ? 21 : 20) * fs, ink, 93)
-        hit(50, y, 100, 85 * s, () => {
-          this.filter = i
-          this.choose(i ? pets.findIndex((p) => p.type === i) : 0)
-        })
-      })
-      let slot = 0
-      pets.forEach((entry, i) => {
-        if (this.filter && entry.type !== this.filter) return
-        const x = 175 + (slot % 2) * 127,
-          y = (278 + Math.floor(slot / 2) * 194) * s
-        slot++
-        const special = i === roles.length
-        const locked = i >= roles.length && !(special && game.ziling),
-          active = i === this.selected
-        const h = Math.min(174 * s, 109 + 30 * fs),
-          w = 109,
-          top = y - h / 2
+      const fade = c.createLinearGradient(0, H - 354, 0, H)
+      fade.addColorStop(0, '#150b2600')
+      fade.addColorStop(0.38, '#160e2be6')
+      fade.addColorStop(1, '#130d28')
+      c.fillStyle = fade
+      c.fillRect(0, H - 354, 390, 354)
+      court(b, 'back', 34, 56, 40)
+      hit(34, 56, 58, 58, () => this.go('home'))
+      text('灵宠图鉴', 195, 56, 23, gold, 240, true)
+      const rule = (y: number, width: number) => {
+        const g = c.createLinearGradient(195 - width / 2, 0, 195 + width / 2, 0)
+        g.addColorStop(0, '#f3b66d00')
+        g.addColorStop(0.5, '#f9dcad')
+        g.addColorStop(1, '#f3b66d00')
+        c.fillStyle = g
+        c.fillRect(195 - width / 2, y, width, 1)
         c.save()
-        if (active) {
-          c.shadowBlur = 15
-          c.shadowColor = '#ff9928'
-          box(x - 58, top - 3, 116, h + 6, 14, '#ffb843', '#fff4ac', 4)
+        c.translate(195, y)
+        c.rotate(Math.PI / 4)
+        c.fillStyle = gold
+        c.fillRect(-2.3, -2.3, 4.6, 4.6)
+        c.restore()
+      }
+      rule(81, 239)
+      rule(H - 183, 334)
+      c.save()
+      enter(c, 195, H - 224, phase(changeAge, 40, 290), 9)
+      text(pet.name, 195, H - 224, 28, gold, 300, true)
+      c.restore()
+      const y = H - 113
+      const hasFox = game.ziling
+      pets.forEach((entry, i) => {
+        const x = 45 + i * 75 - this.scroll
+        if (x <= -30 || x >= 420) return
+        const special = i === roles.length
+        const locked = i >= roles.length && !(special && hasFox)
+        c.save()
+        if (i === this.selected) {
+          c.shadowColor = '#ffb151'
+          c.shadowBlur = 18
+          box(x - 32, y - 32, 64, 64, 11, '#edb05c')
           c.shadowBlur = 0
         }
-        box(x - w / 2, top, w, h, 12, '#2d1c3b', locked ? '#b3a2af' : '#f0bd9e', 3)
-        c.clip()
-        const card = [3, 4, 7, 9][i - roles.length] ?? 0
-        const a = [33, 386, 736, 1086][card % 4],
-          v = [27, 376, 725][Math.floor(card / 4)]
-        const labelH = 30 * fs
-        const imageH = h - labelH
-        const mid = top + (h - labelH) / 2
-        if (special) b.img('ziling', x, top + 80, 138, 184)
-        else if (!locked) b.avatar(roles[i], x, mid, w * 0.92, true, active)
-        else sprite('cards', a, v, 326, 329, x, mid, Math.min(imageH, 183), imageH)
-        if (locked) {
-          c.fillStyle = '#21193083'
-          c.fillRect(x - 55, top, 110, h)
-          const ly = mid + 1
-          c.strokeStyle = '#ffeede'
-          c.lineWidth = 4
-          c.beginPath()
-          c.arc(x, ly - 5, 7, Math.PI, Math.PI * 2)
-          c.stroke()
-          box(x - 11, ly - 5, 22, 17, 3, '#ffeede')
-          dot(x, ly + 2, 3, '#473553')
-          c.fillStyle = '#473553'
-          c.fillRect(x - 1.5, ly + 3, 3, 5)
+        if (i < roles.length) b.avatar(roles[i], x, y, 65, true, i === this.selected)
+        else {
+          c.save()
+          box(x - 31, y - 31, 62, 62, 11, '#2b1943')
+          c.clip()
+          if (special) b.img('ziling', x, y + 15, 74, 99)
+          else {
+            const card = [4, 7, 9][i - roles.length - 1]
+            sprite(
+              'cards',
+              [33, 386, 736, 1086][card % 4],
+              [27, 376, 725][Math.floor(card / 4)],
+              326,
+              329,
+              x,
+              y,
+              65,
+              65,
+            )
+          }
+          if (locked) {
+            c.fillStyle = '#1e133b93'
+            c.fillRect(x - 33, y - 33, 66, 66)
+          }
+          c.restore()
+          ornament(b, 'portrait.png', x, y, 83)
+          if (locked) control(b, 'lock.png', x, y, 33)
         }
-        c.fillStyle = locked ? '#282033' : '#41233e'
-        c.fillRect(x - 55, top + h - labelH, 110, labelH)
-        text(entry.name, x, top + h - labelH / 2, 17 * fs, locked ? '#f1e6ec' : gold, 104)
-        dot(x - 40, top + 15, 14, '#2b173bc9')
-        emblem(entry.type, x - 40, top + 15, 21, locked ? 0.42 : 1)
-        text('◇', x, top + 5, 18, '#ffe4bd')
+        text(entry.name, x, y + 45, 12, i === this.selected ? gold : '#f2e6f4', 72)
         c.restore()
-        hit(x, y, w + 8, h + 6, () =>
-          special
-            ? locked
-              ? notice('集齐灵契仙录全部成就后解锁')
-              : this.go('ziling')
-            : locked
-              ? notice(entry.name + '尚未解锁')
-              : this.choose(i),
-        )
+        hit(x, y + 9, 74, 94, () => {
+          if (locked) return notice(special ? '集齐灵契仙录全部成就后解锁' : entry.name + '尚未解锁')
+          if (special) return this.go('ziling')
+          this.pan(x - Math.max(45, Math.min(345, x)))
+          this.choose(i)
+        })
       })
-      text(pet.name, 668, 151 * s, 46 * fs, gold, 340, true)
-      badge(668, 214 * s, 136, 34 * fs, pet.type)
-      if (available.length > 1)
-        for (const dir of [-1, 1]) {
-          const x = dir < 0 ? 416 : 923
-          arrow(x, 650 * s, dir, 1.35)
-          hit(x, 650 * s, 75, 116 * s, () => cycle(dir))
-        }
+      box(144, H - 34, 102, 3, 1.5, '#d5b1ea44')
+      box(144 + (51 * this.scroll) / this.maxScroll, H - 34, 51, 3, 1.5, gold)
     }
     if (this.notice) {
-      const w = gallery ? 960 : 592
-      const y = H * 0.51
-      court(b, 'tag', w / 2, y, w * 0.79, gallery ? 118 : 91)
-      text(this.notice, w / 2, y, gallery ? 31 : 23, gold, w * 0.61)
+      court(b, 'tag', 195, H * 0.51, 300, 62)
+      text(this.notice, 195, H * 0.51, 14, gold, 246)
     }
     c.restore()
   }

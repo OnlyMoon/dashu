@@ -277,7 +277,8 @@ export function trialStars(b: Brush, earned: number, t = 1) {
   c.restore()
 }
 
-export function trialScores(b: Brush, game: Game, t: number, drawStars: boolean) {
+export function trialScores(b: Brush, game: Game, t: number, drawStars: boolean, height: number) {
+  const compact = 1 - clamp((height - 680) / 164)
   const v = game.trial!,
     best = game.progress.challenge[game.run.stageIndex]
   if (drawStars) trialStars(b, v.stars, t)
@@ -285,7 +286,7 @@ export function trialScores(b: Brush, game: Game, t: number, drawStars: boolean)
   if (v.limit) rows.push({ ...v.limit, label: '本关上限' })
   rows.forEach((r, i) => {
     const x = i % 2 ? 212 : 33,
-      y = 577 + Math.floor(i / 2) * 24
+      y = 577 - 3 * compact + Math.floor(i / 2) * (24 - 3 * compact)
     const optional = i >= v.required.length && i < v.required.length + v.optional.length
     b.text(
       (optional ? '★ ' : '') + (r.type === 'noBlue' ? '剩余蓝书' : r.label),
@@ -311,7 +312,7 @@ export function trialScores(b: Brush, game: Game, t: number, drawStars: boolean)
       best?.bestBooks +
       ' 本',
     195,
-    651,
+    651 - 13 * compact,
     14,
     '#ffe7ab',
   )

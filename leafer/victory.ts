@@ -10,19 +10,22 @@ export const victory = 2300
 const ease = (t: number) => 1 - (1 - clamp(t)) ** 3
 
 // Keep controls inside the shortest 680-unit viewport. Coordinates are shared with hit testing.
-export function actions(game: Game) {
+export function actions(game: Game, height = 844) {
+  const extra = clamp((height - 680) / 164)
+  const primary = 677 + 23 * extra
+  const secondary = 737 + 38 * extra
   const { mode, stageIndex } = game.run
   const final = !stages[mode][stageIndex]
   if (mode === 'challenge')
     return [
-      { id: final ? 'map' : 'next', label: final ? '返回地图' : '下一关', x: 195, y: 691, w: 208, h: 44 },
-      ...(final ? [] : [{ id: 'map', label: '返回地图', x: 118, y: 737, w: 137, h: 38 }]),
-      { id: 'retry', label: '重新挑战', x: final ? 195 : 272, y: 737, w: 137, h: 38 },
+      { id: final ? 'map' : 'next', label: final ? '返回地图' : '下一关', x: 195, y: primary, w: 246, h: 44 },
+      ...(final ? [] : [{ id: 'map', label: '返回地图', x: 111, y: secondary, w: 137, h: 38 }]),
+      { id: 'retry', label: '重新挑战', x: final ? 195 : 279, y: secondary, w: 137, h: 38 },
     ]
-  const replay = { id: 'retry', label: '再来一次', x: final ? 195 : 267, y: 726, w: 110, h: 42 }
+  const replay = { id: 'retry', label: '再来一次', x: final ? 195 : 279, y: secondary, w: 137, h: 42 }
   return [
-    { id: final ? 'home' : 'next', label: final ? '返回主页' : '下一关', x: 195, y: 664, w: 211, h: 56 },
-    ...(final ? [] : [{ id: 'home', label: '返回主页', x: 123, y: 726, w: 110, h: 42 }]),
+    { id: final ? 'home' : 'next', label: final ? '返回主页' : '下一关', x: 195, y: primary, w: 246, h: 56 },
+    ...(final ? [] : [{ id: 'home', label: '返回主页', x: 111, y: secondary, w: 137, h: 42 }]),
     replay,
   ]
 }
@@ -72,13 +75,13 @@ function headline(b: Brush, game: Game, t: number) {
   c.restore()
 }
 
-function results(b: Brush, game: Game, t: number, animated: boolean) {
+function results(b: Brush, game: Game, t: number, animated: boolean, height: number) {
   const { run: r } = game
   const c = b.c
   c.save()
   c.globalAlpha = clamp(t * 2)
   c.translate(0, 24 * (1 - ease(t)))
-  if (r.mode === 'challenge') trialScores(b, game, t, !animated)
+  if (r.mode === 'challenge') trialScores(b, game, t, !animated, height)
   else {
     const stats = [
       ['本局用书', r.usedBooks],
@@ -107,8 +110,8 @@ function results(b: Brush, game: Game, t: number, animated: boolean) {
     })
   }
   c.globalAlpha = 1
-  for (const { label, x, y, w, h } of actions(game)) {
-    const primary = y === 664 || y === 691
+  for (const [i, { label, x, y, w }] of actions(game, height).entries()) {
+    const primary = i === 0
     c.save()
     enter(c, x, y, phase(t, primary ? 0.22 : 0.43, 0.56), 14, 0, 0.86)
     silkButton(b, label, x, y, w, primary)
@@ -225,5 +228,5 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
     c.restore()
   }
   if (age >= 1340) headline(b, game, (age - 1340) / 400)
-  if (age >= 1780) results(b, game, (age - 1780) / (victory - 1780), animated)
+  if (age >= 1780) results(b, game, (age - 1780) / (victory - 1780), animated, height)
 }

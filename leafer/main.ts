@@ -144,7 +144,7 @@ export async function launch(host: Host) {
   function resize() {
     const s = host.size()
     scene.resize({ width: s.width, height: s.height })
-    const menuHeight = menu === 'codex' ? 520 : menu === 'home' ? 680 : 0
+    const menuHeight = menu === 'codex' || menu === 'home' ? 680 : 0
     scale = menuHeight
       ? Math.min(s.width / 390, s.height / menuHeight)
       : Math.min(s.width / 390, s.height / 680, 1.6)
@@ -200,7 +200,7 @@ export async function launch(host: Host) {
     if (next === 'victory') victoryStart = Date.now()
     menuStart = Date.now()
     if (next === 'failure') failureAnimating = true
-    if (next === 'home') {
+    if (next === 'home' || next === 'codex') {
       homeStart = changeStart = menuStart
       homeAnimating = true
     }
@@ -264,7 +264,7 @@ export async function launch(host: Host) {
     }
     if (menu === 'victory') {
       victoryScene(b, game, height, victory, !host.reduced)
-      buttons = actions(game).map((btn) => ({
+      buttons = actions(game, height).map((btn) => ({
         ...btn,
         action: () =>
           btn.id === 'map'
@@ -445,7 +445,7 @@ export async function launch(host: Host) {
         audio.play('click')
         const selected = moon.selected
         btn.action()
-        if (menu === 'home' && moon.selected !== selected) {
+        if ((menu === 'home' || menu === 'codex') && moon.selected !== selected) {
           changeStart = Date.now()
           homeAnimating = true
         }
@@ -500,6 +500,12 @@ export async function launch(host: Host) {
       if (info) openFromBoard('info')
     }
   }
+  let dragX: number | undefined
+  let swiped = false
+  function panCodex(delta: number) {
+    moon.pan(delta / scale)
+    paint(overlay, dialog)
+  }
   let dragY: number | undefined
   function scrollMap(delta: number) {
     if (menu === 'album') {
@@ -513,6 +519,8 @@ export async function launch(host: Host) {
     dirty = true
   }
   scene.on(PointerEvent.DOWN, (e) => {
+    swiped = false
+    dragX = menu === 'codex' && e.y / scale >= height - 169 ? e.x : undefined
     if (
       menu === 'levels' ||
       (menu === 'album' && e.y / scale > (height - album.panelHeight(height)) / 2 + album.listTop)
@@ -520,21 +528,31 @@ export async function launch(host: Host) {
       dragY = e.y
   })
   scene.on(PointerEvent.MOVE, (e) => {
+    if (dragX !== undefined && menu === 'codex') {
+      if (!swiped && Math.abs(dragX - e.x) < 5 * scale) return
+      swiped = true
+      panCodex(dragX - e.x)
+      dragX = e.x
+      return
+    }
     if (dragY === undefined) return
     scrollMap(dragY - e.y)
     dragY = e.y
   })
   scene.on(PointerEvent.UP, () => {
+    dragX = undefined
     dragY = undefined
   })
   if (!host.eventer && typeof window !== 'undefined')
-    window.addEventListener('wheel', (e) => scrollMap(e.deltaY))
-  scene.on(PointerEvent.TAP, (e) => tap((e.x - left) / scale, e.y / scale - offset))
+    window.addEventListener('wheel', (e) =>
+      menu === 'codex' ? panCodex(e.deltaX || e.deltaY) : scrollMap(e.deltaY),
+    )
+  scene.on(PointerEvent.TAP, (e) => !swiped && tap((e.x - left) / scale, e.y / scale - offset))
   function frame() {
     const now = Date.now(),
       age = now - started
     const moonPage = menu === 'home' || menu === 'codex'
-    const animateHome = menu === 'home' && !host.reduced
+    const animateHome = moonPage && !host.reduced
     const gallery = menu === 'codex'
     if (!game.atHome && menu !== 'victory') {
       if (dirty || handAnimating) {
@@ -593,7 +611,7 @@ export async function launch(host: Host) {
     }
     if (menu) {
       if (animateHome && now - lastHomeFrame >= 32) {
-        paint(tiles, (b) => moon.stage(b, false, height, now - homeStart, 'pet', now - changeStart))
+        paint(tiles, (b) => moon.stage(b, gallery, height, now - homeStart, 'pet', now - changeStart))
         if (homeAnimating) {
           paint(overlay, dialog)
           homeAnimating = now - homeStart < 1040 || now - changeStart < 375
@@ -626,7 +644,7 @@ export async function launch(host: Host) {
             const elapsed = now - victoryStart
             victoryIdle(b, elapsed, game.spirit)
             motes(b, elapsed, 155, 369)
-            const primary = actions(game)[0]
+            const primary = actions(game, height)[0]
             glint(b, primary.x, primary.y - 20, primary.w * 0.82, phase(elapsed % 4300, 350, 950))
           })
           lastVictoryFrame = now

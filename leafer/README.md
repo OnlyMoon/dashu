@@ -24,7 +24,7 @@ npm run serve:leafer
 
 ## 灵宠立绘
 
-打书页点头像切换六种外观。图鉴绘制静态姿势。主页和结算页按 4800 ms 循环，系统开启减弱动态效果时保留静态姿势。猫灵继续使用 victory-layers.ts，其他角色由 spirits.ts 驱动。模型中的 roles 顺序对应 avatars.webp 的六列，金龙背景与应龙的资源键分别是 dragon 和 dragonParts。
+打书页点头像切换六种外观。图鉴底部横滑浏览，点击卡片切换立绘。主页、图鉴和结算页按 4800 ms 循环，系统开启减弱动态效果时保留静态姿势。猫灵继续使用 victory-layers.ts，其他角色由 spirits.ts 驱动。模型中的 roles 顺序对应 avatars.webp 的六列，金龙背景与应龙的资源键分别是 dragon 和 dragonParts。
 
 游戏直接使用已提交的图集。如需重新切图，准备含渐隐透明通道的 1024×1536 PNG 原稿，命名为 fox.png、phoenix.png、deer.png、dragon.png 和 rabbit.png。原稿放在单独目录，不会打入小游戏包。使用仓库内的 ascension.webp 裁切猫灵头像。在仓库根目录执行以下命令，最后一个参数换成原稿目录。
 

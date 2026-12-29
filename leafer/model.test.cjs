@@ -126,7 +126,7 @@ test('首次进入主页，已开局存档直接续玩', () => {
 const moonOut = join(__dirname, 'dist', 'moon.cjs')
 buildSync({ entryPoints: [join(__dirname, 'moon.ts')], bundle: true, platform: 'node', outfile: moonOut })
 const { MoonMenu } = require(moonOut)
-test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对局', () => {
+test('主页和图鉴共用浏览选择，横滑、锁定及返回不影响对局', () => {
   const targets = []
   const menu = new MoonMenu(
     (target) => targets.push(target),
@@ -137,9 +137,15 @@ test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对�
   const saved = store.read()
   const gradient = { addColorStop() {} }
   const c = new Proxy({ globalAlpha: 1 }, { get: (o, k) => o[k] ?? (() => gradient) })
-  const brush = { c, avatar() {}, img() {}, images: new Proxy({}, { get: () => ({ width: 1254 }) }) }
-  function tap(gallery, x, y, h = 1280) {
-    const unit = 390 / (gallery ? 960 : 592)
+  const brush = {
+    c,
+    avatar() {},
+    img() {},
+    text() {},
+    images: new Proxy({}, { get: () => ({ width: 1254 }) }),
+  }
+  function tap(gallery, x, y, h = gallery ? 844 : 1280) {
+    const unit = gallery ? 1 : 390 / 592
     const buttons = []
     menu.draw(brush, game, gallery, h * unit, buttons)
     const btn = buttons.find(
@@ -152,20 +158,24 @@ test('主页和图鉴共用浏览选择，分类、锁定及返回不影响对�
   tap(false, 460, 789)
   assert.equal(menu.selected, 1)
   tap(false, 63, 252)
-  tap(true, 301, 473)
+  tap(true, 270, 731)
   assert.equal(menu.selected, 3)
-  tap(true, 301, 860)
+  menu.pan(1000)
+  tap(true, 120, 731)
+  assert.match(menu.notice, /集齐/)
+  tap(true, 270, 731)
   assert.match(menu.notice, /尚未解锁/)
   assert.equal(menu.selected, 3)
-  tap(true, 50, 445)
-  assert.equal(menu.selected, 2)
-  tap(true, 51, 163)
-  tap(true, 923, 650)
+  tap(true, 45, 731)
+  assert.equal(menu.selected, 5)
+  menu.pan(-1000)
+  tap(true, 120, 567, 680)
   assert.equal(menu.selected, 1)
-  tap(true, 57, 65, 2080)
+  tap(true, 34, 56)
+  tap(false, 529, 252)
   tap(false, 296, 983)
   tap(false, 296, 1115)
-  assert.deepEqual(targets, ['codex', 'home', 'classic', 'challenge'])
+  assert.deepEqual(targets, ['codex', 'home', 'album', 'classic', 'challenge'])
   assert.equal(store.read(), saved)
 })
 
@@ -177,7 +187,7 @@ buildSync({
   outfile: idleOut,
 })
 const { victoryIdle } = require(idleOut)
-test('六只灵宠在主页和结算循环播放，图鉴保持静态', () => {
+test('六只灵宠在主页、图鉴和结算循环播放', () => {
   const menu = new MoonMenu(
     () => {},
     () => {},
@@ -213,7 +223,7 @@ test('六只灵宠在主页和结算循环播放，图鉴保持静态', () => {
       assert.ok(poses.some((p) => p[0] === 'part'))
       return poses
     }
-    assert.deepEqual(frame(0, true), frame(1220, true))
+    assert.notDeepEqual(frame(0, true), frame(1220, true))
     assert.notDeepEqual(frame(0, false), frame(1220, false))
     assert.deepEqual(frame(1220, false), frame(6020, false))
     assert.notDeepEqual(frame(0), frame(1220))
@@ -432,5 +442,23 @@ test('首关保留特殊与核心，非全红三星在刷新结算后只记一�
   } finally {
     if (original === undefined) delete stage.forceBlue
     else stage.forceBlue = original
+  }
+})
+
+test('经典与挑战胜利页两排按钮间距随屏高调整，末关操作不越界', () => {
+  const path = join(__dirname, 'dist', 'actions.cjs')
+  buildSync({ entryPoints: [join(__dirname, 'victory.ts')], bundle: true, platform: 'node', outfile: path })
+  const { actions } = require(path)
+  for (const mode of ['classic', 'challenge']) {
+    for (const stageIndex of [1, stages[mode].length]) {
+      for (const height of [680, 740, 844, 930]) {
+        const [primary, ...rest] = actions({ run: { mode, stageIndex } }, height)
+        assert.equal(rest.length, stageIndex === 1 ? 2 : 1)
+        for (const button of rest) {
+          assert.ok(button.y - primary.y >= 60)
+          assert.ok(button.y + button.h / 2 <= 422 + height / 2)
+        }
+      }
+    }
   }
 })
