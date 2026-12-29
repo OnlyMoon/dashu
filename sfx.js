@@ -1,4 +1,4 @@
-/* 原创游戏音效。按需合成单声道短采样，每种音色只渲染一次。
+/* 原创游戏音效。合成单声道短采样，每种音色只渲染一次。
  * 不依赖 Oscillator、Biquad 或压缩器，兼容精简的小游戏 Web Audio 实现。
  */
 (function (root, factory) {
@@ -180,16 +180,64 @@
     return buffer;
   }
 
+  function prepare() {
+    if (context && context.state !== 'closed') return context;
+    const Ctor = root.AudioContext || root.webkitAudioContext;
+    if (!Ctor) return;
+    try {
+      context = new Ctor({ latencyHint: 'interactive' });
+    } catch (_) {
+      context = new Ctor();
+    }
+    cache.clear();
+    active.clear();
+    return context;
+  }
+
+  function sample(name, variant) {
+    const key = name + variant;
+    if (!cache.has(key)) cache.set(key, render(name, variant));
+    return cache.get(key);
+  }
+
+  // Prepare during image loading. Only a user gesture should resume the context.
+  let warming = false;
+  function warmup() {
+    if (!enabled || warming) return;
+    try {
+      if (!prepare()) return;
+    } catch (_) {
+      return; // Some browsers require even construction to occur on a gesture.
+    }
+    const queue = [];
+    for (const name of Object.keys(lengths)) {
+      const variants = name === 'success' ? 8 : name === 'victory' ? 4 : 1;
+      for (let i = 0; i < variants; i++) {
+        if (!cache.has(name + i)) queue.push([name, i]);
+      }
+    }
+    if (!queue.length) return;
+    warming = true;
+    function step() {
+      warming = false;
+      if (!enabled || context.state === 'closed') return;
+      try {
+        sample(...queue.shift());
+        if (queue.length) {
+          root.setTimeout(step, 0);
+          warming = true;
+        }
+      } catch (_) {
+        // Keep on-demand rendering available if preloading is unsupported.
+      }
+    }
+    step();
+  }
+
   function unlock() {
     if (!enabled) return;
     try {
-      if (!context || context.state === 'closed') {
-        const Ctor = root.AudioContext || root.webkitAudioContext;
-        if (!Ctor) return;
-        context = new Ctor();
-        cache.clear();
-        active.clear();
-      }
+      if (!prepare()) return;
       if (context.state === 'suspended' || context.state === 'interrupted') {
         const pending = context.resume();
         if (pending && pending.catch) pending.catch(() => {});
@@ -219,14 +267,15 @@
           : name === 'victory'
             ? (options.perfect ? 1 : 0) + (options.final ? 2 : 0)
             : 0;
-      const key = name + variant;
-      if (!cache.has(key)) cache.set(key, render(name, variant));
+      const buffer = sample(name, variant);
       const source = context.createBufferSource();
-      source.buffer = cache.get(key);
+      source.buffer = buffer;
       source.onended = () => active.delete(source);
       source.connect(context.destination);
       const delay = Number(options.delay);
-      source.start(context.currentTime + (Number.isFinite(delay) && delay > 0 ? delay : 0));
+      const now = context.currentTime;
+      const when = Number.isFinite(options.at) ? Math.max(now, options.at) : now;
+      source.start(when + (Number.isFinite(delay) && delay > 0 ? delay : 0));
       if (active.size >= 12) stop(active.values().next().value);
       active.add(source);
     } catch (_) {
@@ -234,10 +283,20 @@
     }
   }
 
+  // Anchor all cues to one audio clock reading. Device estimates can be absent
+  // or stale after a route change. Never move the impact ahead of the cast.
+  function timeline() {
+    if (!enabled || !context || context.state !== 'running') return;
+    const valid = n => Number.isFinite(n) && n > 0 ? n : 0;
+    const lead = Math.min(0.12, valid(context.baseLatency) + valid(context.outputLatency));
+    const start = context.currentTime;
+    return (ms, name, options) => play(name, { ...options, at: start + Math.max(0, ms / 1000 - lead) });
+  }
+
   function setEnabled(value) {
     enabled = Boolean(value);
     if (!enabled) active.forEach(stop);
   }
 
-  return { play, unlock, setEnabled, isEnabled: () => enabled, supported: Object.keys(lengths) };
+  return { play, unlock, warmup, timeline, setEnabled, isEnabled: () => enabled, supported: Object.keys(lengths) };
 });

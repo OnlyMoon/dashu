@@ -40,8 +40,11 @@ type Menu =
   | 'clear'
   | ''
 export async function launch(host: Host) {
-  const images = await load(host.image),
-    game = new Game(host, Math.random, true)
+  const game = new Game(host, Math.random, true)
+  const loading = load(host.image)
+  audio.setEnabled(game.progress.sound)
+  if (!host.eventer) audio.warmup()
+  const images = await loading
   const size = host.size(),
     ratio = size.ratio
   const scene = new Leafer({
@@ -140,7 +143,6 @@ export async function launch(host: Host) {
         }, 1500)
     },
   )
-  audio.setEnabled(game.progress.sound)
   function resize() {
     const s = host.size()
     scene.resize({ width: s.width, height: s.height })
@@ -405,7 +407,10 @@ export async function launch(host: Host) {
         () => {
           progress.sound = !progress.sound
           audio.setEnabled(progress.sound)
-          if (progress.sound) audio.play('toggleOn')
+          if (progress.sound) {
+            audio.play('toggleOn')
+            if (!host.eventer) audio.warmup()
+          }
           game.persist()
         },
         progress.sound,
@@ -433,16 +438,34 @@ export async function launch(host: Host) {
       button('知道了', 195, top + h - 57, 174, back, true)
     }
   }
+  function impact(m: Move, play: (name: string, options?: { delay: number }) => void) {
+    const { primary, cycle } = m.result
+    play(primary === 'cover' ? 'cover' : primary === 'jump' ? 'jump' : 'insert')
+    if (m.result.lost.tier === 'high') play('redBreak')
+    if (cycle) play('cycle', { delay: 0.18 })
+  }
+  let pressed = ''
+  function feedback(name: string) {
+    if (pressed !== name) audio.play(name)
+    pressed = ''
+  }
+  function buttonAt(x: number, y: number) {
+    return buttons.find((b) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2)
+  }
+  function cardAt(x: number, y: number) {
+    if (y < 630 || y > 755 || x < 16 || x >= 375 || (x - 16) % 121 > 116) return -1
+    return Math.floor((x - 16) / 121)
+  }
   function openFromBoard(next: Menu) {
-    audio.play('click')
+    feedback('click')
     open(next)
   }
   function tap(x: number, y: number) {
     audio.unlock()
     if (menu) {
-      const btn = buttons.find((b) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2)
+      const btn = buttonAt(x, y)
       if (btn) {
-        audio.play('click')
+        feedback('click')
         const selected = moon.selected
         btn.action()
         if ((menu === 'home' || menu === 'codex') && moon.selected !== selected) {
@@ -466,28 +489,34 @@ export async function launch(host: Host) {
     )
       return openFromBoard('details')
     if (x > 5 && x < 129 && y > 350 && y < 521) return openFromBoard('spirits')
-    if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
-      const i = Math.floor((x - 16) / 121)
-      if ((x - 16) % 121 > 116) return
+    const i = cardAt(x, y)
+    if (i >= 0) {
       const before = game.objectives
       move = game.play(i)
       if (move) {
         warningUntil = 0
-        audio.play('card')
+        feedback('card')
         started = Date.now()
         previousRows = before
         intro = false
         dealStart = -Infinity
         counterStart = started
         counterAnimating = true
-        landed = hit = finished = false
+        // Keep frame-driven playback as the fallback for mini-games and locked contexts.
+        const cue = !host.eventer && !host.reduced && audio.timeline()
+        landed = hit = !!cue
+        finished = false
+        if (cue) {
+          impact(move, (name, options) => cue(flight, name, options))
+          if (move.success) cue(timing(move).hit, 'success', { combo: game.run.combo })
+        }
         dirty = true
         hint = Infinity
       }
       return
     }
     if (y > 596 && y < 630 && x > 277 && x < 378) {
-      audio.play('reroll')
+      feedback('reroll')
       game.reroll()
       dealStart = Date.now()
       handAnimating = true
@@ -520,6 +549,22 @@ export async function launch(host: Host) {
   }
   scene.on(PointerEvent.DOWN, (e) => {
     swiped = false
+    pressed = ''
+    if (!host.eventer) {
+      audio.unlock()
+      const x = (e.x - left) / scale,
+        y = e.y / scale - offset
+      // Scrollable lists must stay silent until a tap is confirmed.
+      if (menu) {
+        if (menu !== 'levels' && !(menu === 'codex' && e.y / scale >= height - 169) && buttonAt(x, y))
+          pressed = 'click'
+      } else if (!move || (finished && !move.win)) {
+        if (game.run.cards[cardAt(x, y)]) pressed = 'card'
+        else if (y > 596 && y < 630 && x > 277 && x < 378) pressed = 'reroll'
+        else if (y > 105 && y < 176 && ((x > 5 && x < 68) || (x > 320 && x < 378))) pressed = 'click'
+      }
+      if (pressed) audio.play(pressed)
+    }
     dragX = menu === 'codex' && e.y / scale >= height - 169 ? e.x : undefined
     if (
       menu === 'levels' ||
@@ -670,10 +715,7 @@ export async function launch(host: Host) {
         end = host.reduced ? 180 : clock.end,
         at = host.reduced ? 0 : clock.hit
       if (!landed && age >= (host.reduced ? 0 : flight)) {
-        const { primary, cycle } = m.result
-        audio.play(primary === 'cover' ? 'cover' : primary === 'jump' ? 'jump' : 'insert')
-        if (m.result.lost.tier === 'high') audio.play('redBreak')
-        if (cycle) audio.play('cycle', { delay: 0.18 })
+        impact(m, audio.play)
         landed = true
       }
       if (!hit && age >= at) {

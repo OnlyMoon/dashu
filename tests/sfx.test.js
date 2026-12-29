@@ -87,3 +87,55 @@ test('合成音效可在精简 Web Audio 上播放、缓存和立即静音', () 
   api.play('click');
   assert.equal(sources.length, count);
 });
+
+test('浏览器预热所有变体，触摸解锁后按同一音频时钟补偿延迟，静音取消排程', () => {
+  let rendered = 0;
+  const sources = [];
+  const ctx = {
+    state: 'suspended', currentTime: 4, baseLatency: .01, outputLatency: .032,
+    resume() { this.state = 'running'; },
+    createBuffer(_, length) {
+      rendered++;
+      const data = new Float32Array(length);
+      return { getChannelData: () => data };
+    },
+    createBufferSource() {
+      return {
+        connect() {},
+        start(at) { this.at = at; sources.push(this); },
+        stop() { this.stopped = true; },
+      };
+    },
+  };
+  const sandbox = {
+    AudioContext: function (options) {
+      assert.equal(options.latencyHint, 'interactive');
+      return ctx;
+    },
+    setTimeout: callback => callback(),
+  };
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../sfx.js'), 'utf8'), sandbox);
+  const api = sandbox.GameSfx;
+  api.setEnabled(false);
+  api.warmup();
+  assert.equal(rendered, 0);
+  api.setEnabled(true);
+  api.warmup();
+  assert.equal(ctx.state, 'suspended');
+  assert.equal(api.timeline(), undefined);
+  assert.equal(rendered, api.supported.length + 7 + 3);
+  assert.equal(sources.length, 0);
+  api.play('card');
+  const cue = api.timeline();
+  cue(230, 'cover');
+  ctx.currentTime += .02;
+  cue(230, 'cycle', { delay: .18 });
+  cue(300, 'success', { combo: 8 });
+  assert.deepEqual(sources.map(s => Math.round(s.at * 1000)), [4000, 4188, 4368, 4258]);
+  ctx.outputLatency = 1;
+  api.timeline()(230, 'insert');
+  assert.equal(Math.round(sources.at(-1).at * 1000), 4130);
+  assert.equal(rendered, api.supported.length + 10);
+  api.setEnabled(false);
+  assert.ok(sources.every(s => s.stopped));
+});
