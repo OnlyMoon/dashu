@@ -41,7 +41,18 @@
 
   // 挑战大关配置：每项一个大关，n 为该大关技能数，specials 为各小关特殊技能数量。
   const CHALLENGE_CHAPTERS = [
-    { n: 7, specials: SPECIALS_LINEAR_10.slice() },
+    { n: 7, specials: SPECIALS_LINEAR_10.slice(), trials: {
+      1: { name: '初试灵诀', goals: [{ type: 'highCount', count: 5 }],
+        starGoals: [{ type: 'preserveSpecials', count: 1 }, { type: 'maxBooksUsed', count: 3 }] },
+      2: { name: '聚灵成诀', goals: [{ type: 'highCount', count: 6 }],
+        starGoals: [{ type: 'preserveInitialCore', count: 2 }, { type: 'maxBooksUsed', count: 8 }] },
+      3: { name: '夜影追踪', maxBooks: 9,
+        goals: [{ type: 'highCount', count: 6 }, { type: 'hasSkills', skills: ['高级夜战'] }],
+        starGoals: [{ type: 'preserveInitialCore', count: 3 }, { type: 'maxBooksUsed', count: 6 }] },
+      4: { name: '灵印觉醒', maxBooks: 12,
+        goals: [{ type: 'highCount', count: 6 }, { type: 'preserveSpecials', count: 1 }],
+        starGoals: [{ type: 'preserveInitialCore', count: 3 }, { type: 'maxBooksUsed', count: 7 }] },
+    } },
     { n: 8, specials: SPECIALS_LINEAR_10.slice() },
     { n: 9, specials: SPECIALS_LINEAR_10.slice() },
     { n: 10, specials: SPECIALS_LINEAR_10.slice() },
@@ -160,6 +171,13 @@
           coreHigh,
           attackType: resolveAttackType(chapterCfg && chapterCfg.attackType, index),
         };
+        const trial = chapterCfg.trials && chapterCfg.trials[chapterStage];
+        if (trial) {
+          const { name, goals, starGoals, maxBooks } = trial;
+          Object.assign(stage, { name, goals, starGoals, maxBooks });
+          const api = typeof module !== 'undefined' && module.exports ? require('./goals') : root.TrialGoals;
+          api.validate(stage);
+        }
         index += 1;
         challenge.push(stage);
         chapterStages.push(stage);

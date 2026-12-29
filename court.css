@@ -1,6 +1,6 @@
 ﻿/* 紫金仙境。所有插画和饰件来自背景原图及透明图集，切片见 tools/import-court.ps1。 */
 body {
-  background: #10132b url("assets/court/palace.jpg") center / cover fixed no-repeat;
+  background: #10132b url("assets/moon/moonhall.webp") center / cover fixed no-repeat;
 }
 body::before { background: none; }
 .screen.game-screen {
@@ -9,23 +9,11 @@ body::before { background: none; }
   container-type: size;
   max-width: min(624px, max(320px, 97.4dvh));
   padding: var(--safe-top) 0 var(--safe-bottom);
-  background: url("assets/court/palace.jpg") center 69% / cover no-repeat;
+  background: url("assets/moon/moonhall.webp") center 69% / cover no-repeat;
   justify-content: safe center;
 }
 @media (min-width: 625px), (min-aspect-ratio: 1/1) {
   body::before { backdrop-filter: blur(12px) brightness(.48); }
-}
-/* Retain the side buildings on tall screens. Blend the full-width image
-   into the sky and pavement of the same, aspect-preserving backdrop. */
-@media (max-aspect-ratio: 4/5), (min-height: 781px) {
-  .game-screen::before {
-    content:"";
-    position:absolute; z-index:-1; pointer-events:none;
-    width:100%; aspect-ratio:1122 / 1402;
-    top:max(0px, calc((100% - 124.955cqw) * .77));
-    background:url("assets/court/palace.jpg") center / contain no-repeat;
-    mask-image:linear-gradient(transparent,black 23%,black 91%,transparent);
-  }
 }
 .game-screen > * { flex-shrink: 0; }
 .game-top {
@@ -39,7 +27,7 @@ body::before { background: none; }
   content:"";
   position:absolute;
   width:27%; height:127%; right:11%; top:-6%;
-  background:url("assets/court/dragon.png") center / contain no-repeat;
+  background:url("assets/court/frames.webp") 66.667% center / 400% 100% no-repeat;
   pointer-events:none;
   z-index:-1;
 }
@@ -112,31 +100,24 @@ body::before { background: none; }
   --track:calc(var(--pill-h) * .26);
   overflow:visible;
 }
-.progress-section::before {
-  content:""; position:absolute; left:-1.4%; top:-7%; height:114%; width:8%;
-  background:url("assets/court/bolt.png") center / contain no-repeat;
-}
 .progress-head {
-  margin:0; padding:calc(var(--pill-h) * .12) 0 0 8%; font-size:clamp(10px,2.45cqw,14px);
-  font-weight:700; line-height:1.1; color:#ffeabb;
+  display:flex; justify-content:space-between; align-items:center; height:100%; margin:0; padding:0 8%;
+  color:#fff1c5; font-weight:700; font-size:clamp(10px,2.9cqw,16px);
 }
-.progress-head strong {
-  position:absolute; right:4%; top:53%; translate:0 -50%;
-  color:#fff1c5; font-size:clamp(12px,3.15cqw,18px);
+.progress-head strong { font-size:inherit; color:inherit; }
+.game-screen .progress-track {
+  position:absolute; top:50%; translate:0 -50%; left:27%; width:50%; height:50%;
+  display:flex; justify-content:center; align-items:center; gap:.6cqw;
+  background:none; border:0; box-shadow:none;
 }
-.progress-track {
-  position:absolute; top:55%; left:7.5%; width:76%; height:var(--track);
-  background:none; border:0; box-shadow:none; overflow:visible;
-  border-image:url("assets/court/pill.png") 0 58 fill / 0 calc(var(--track) * 58 / 102);
+.game-screen .progress-track i {
+  flex:0 1 4cqw; aspect-ratio:1; height:auto; border-radius:20%;
+  border:1px solid #b48887; background:#261733;
 }
-.progress-fill {
-  background:none; box-shadow:none;
+.game-screen .progress-track .progress-fill {
+  background:linear-gradient(#fff6cf,#ffcf6b,#e77a28); border-color:#fff0b3;
 }
-.progress-fill::after {
-  inset:-65% calc(var(--track) * -.6); opacity:1; background:none;
-  border-image:url("assets/court/energy.png") 0 42 fill / 0 calc(var(--track) * 2.3 * 42 / 76);
-}
-.progress-track[aria-valuenow="0"] .progress-fill::after { content:none; }
+.game-screen .progress-fill::after { content:none; }
 
 /* The pedestal and the portrait are independent, so the portrait can float. */
 .game-screen .pet-panel {
@@ -151,7 +132,7 @@ body::before { background: none; }
 }
 .pet-side::before {
   content:""; position:absolute; width:109%; aspect-ratio:388/335; bottom:-4%;
-  background:url("assets/court/platform.png") center/contain no-repeat;
+  background:url("assets/court/court-ui.webp") 62.5% center/900% 100% no-repeat;
 }
 .pet-side .pet-portrait {
   position:absolute; top:-14%; width:94%; height:auto; aspect-ratio:1;
@@ -210,7 +191,7 @@ body::before { background: none; }
 .pet-main {
   position:relative;
   padding:5.4cqw 4.6cqw 5.4cqw;
-  border-image:url("assets/court/board.png") 96 fill / min(10cqw,10cqh);
+  border-image:url("assets/court/silk/board.webp") 80 fill / min(10cqw,10cqh);
 }
 .pet-main-head {
   margin:0 .7cqw 1.45cqw;
@@ -239,7 +220,7 @@ body::before { background: none; }
 .game-screen .skill-cell, .game-screen .skill-cell.filled, .game-screen .skill-cell.empty,
 .fx-layer .skill-cell.ghost {
   border:0; border-radius:0; overflow:visible;
-  background:url("assets/court/slot.png") center / 108% auto no-repeat;
+  background:url("assets/court/court-ui.webp") 25% center / 900% 100% no-repeat;
   box-shadow:none;
 }
 .game-screen .skill-cell { aspect-ratio:232/215; width:100%; place-self:center; }
@@ -336,7 +317,7 @@ body::before { background: none; }
   box-shadow:none; border:0;
 }
 .book-tray .book-card.group-high, .book-ghost.group-high {
-  background:url("assets/court/red-book.png") center / contain no-repeat;
+  background:url("assets/court/court-ui.webp") 12.5% 65% / 990% 110% no-repeat;
   border:0;
 }
 .book-card .book-meta {
@@ -583,4 +564,287 @@ body::before { background: none; }
   .success-pulse .pet-main.success-shake {
     animation:light-hit .65s ease-out, successShake .42s cubic-bezier(.36,.07,.19,.97) both;
   }
+}
+
+/* 灵境试炼 — map and dialogs, isolated from the court board. */
+.trial-map, .trial-panel {
+  font-family:"Songti SC","Noto Serif CJK SC","SimSun",serif;
+  color:#ffedbc;
+}
+.screen.trial-map {
+  padding:var(--safe-top) 0 var(--safe-bottom);
+  position:relative; isolation:isolate; overflow:hidden;
+  background:url(assets/moon/trial-sky.webp) center / cover;
+}
+.trial-map header {
+  flex:none; position:relative; text-align:center; z-index:1;
+  padding:12px 0 0; height:90px;
+  background:linear-gradient(#19122bdb 55%,transparent);
+}
+.trial-map header button {
+  position:absolute; top:13px; left:12px; width:44px; height:44px;
+  background:url(assets/court/back.png) center / contain no-repeat;
+}
+.trial-map header span {
+  position:absolute; right:10px; top:22px; padding:4px 10px;
+  border:1px solid #f1c68399; border-radius:22px; background:#241732aa;
+  font:bold 14px Georgia; color:#ffdb87;
+}
+.trial-map h1,.trial-panel h2 {
+  font-size:clamp(25px,7.5vw,34px); line-height:1.4; margin:0;
+  letter-spacing:2px; color:#fff0bd; text-shadow:0 1px 2px #6b270f,0 0 12px #ff992d;
+}
+.trial-map h2,.trial-panel h3 {
+  width:fit-content; margin:7px auto 0; padding:4px 24px; line-height:1.4;
+  background:linear-gradient(95deg,#eec296,#fff6de,#efbf88); color:#643529;
+  border:1px solid #fcebb9; border-radius:24px 5px; font-size:16px;
+  box-shadow:0 2px 5px #37163688, inset 0 0 0 2px #a75e3d55;
+}
+.trial-scroll {
+  position:relative; overflow:auto; flex:1; scrollbar-width:none;
+  mask-image:linear-gradient(transparent,#000 6%,#000 96%,transparent);
+}
+.trial-road { position:relative; }
+.trial-road > svg { position:absolute; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.trial-road path {
+  stroke:#fff1e6b3; stroke-width:3; fill:none; stroke-dasharray:5 6;
+  filter:drop-shadow(0 0 3px #42265f);
+}
+.trial-road path.lit {
+  stroke:#fff5bc; stroke-dasharray:none;
+  filter:drop-shadow(0 0 2px #ffa522) drop-shadow(0 0 6px #ffae30);
+}
+.trial-node {
+  width:110px; height:96px; position:absolute; transform:translate(-50%,-50%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:14px 0 0; line-height:1; border:0; background:none; isolation:isolate;
+}
+.trial-node.locked { opacity:1; filter:grayscale(1) sepia(.22) hue-rotate(225deg); }
+.trial-stone {
+  position:absolute; inset:-6px 0 -10px; z-index:-1;
+  background:url(assets/moon/trial-lotus.webp) 0 center / 600% 100% no-repeat;
+  filter:drop-shadow(0 6px 5px #160e35aa);
+}
+.trial-node b {
+  font:bold 27px/1 Georgia; color:#fff2c6; text-shadow:0 1px 4px #502109;
+}
+.trial-node svg { width:19px; height:19px; color:white; filter:drop-shadow(0 1px 2px #25172f); }
+.trial-node.current { transform:translate(-50%,-50%) scale(1.19); }
+.trial-node.current::before {
+  content:""; position:absolute; inset:-9px 0; z-index:-1;
+  background:radial-gradient(#ffbe4a88, transparent 70%),url(assets/vfx/gold_ring.png) center / contain no-repeat;
+  animation:trial-pulse 2.1s infinite alternate ease-in-out;
+}
+@keyframes trial-pulse { from {opacity:.6;transform:scale(.96)} to {opacity:1;transform:scale(1.12)} }
+.trial-stars { display:flex; justify-content:center; gap:2px; color:#9e7a7d; font:20px/1 Arial,sans-serif; }
+.trial-stars i { font-style:normal; -webkit-text-stroke:.7px #ffdf9a; text-shadow:0 1px 3px #4e1f0e; }
+.trial-stars i:nth-child(2) { transform:translateY(2px); }
+.trial-stars .lit { color:#ffdc55; -webkit-text-stroke:.8px #fff5ae; filter:drop-shadow(0 0 4px #ffac15); }
+.game-screen .trial-chip { cursor:pointer; touch-action:manipulation; }
+.trial-chip span { overflow:hidden; text-overflow:ellipsis; }
+.modal-overlay:has(.trial-panel) {
+  background:radial-gradient(ellipse,#37204f80,#140d2acc);
+  padding:calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+}
+.trial-panel {
+  position:relative; width:min(100%,390px); margin:auto; isolation:isolate;
+  padding:22px clamp(16px,5vw,26px) 19px;
+  border:2px solid #ffde94; border-radius:38px 12px;
+  background:radial-gradient(ellipse at top,#fff9e9 10%,#f9e4d4 52%,#e5c5db 100%);
+  box-shadow:0 13px 48px #10061caa,0 0 0 4px #865b91,inset 0 0 22px #99609e77;
+  text-align:center; color:#613746; font-weight:700;
+}
+.trial-panel::before {
+  content:""; position:absolute; inset:6px; border:1px solid #bf855b; border-radius:32px 8px;
+  pointer-events:none; z-index:-1;
+}
+.trial-panel h2 { font-size:clamp(20px,5.9vw,26px); color:#633044; text-shadow:0 1px 1px white; letter-spacing:1px; }
+.trial-panel .trial-close {
+  position:absolute; right:0; top:-6px; width:40px; height:40px; font:28px/1 Arial;
+  border-radius:50%; border:2px solid #ffe4aa; color:#ffefbc; background:linear-gradient(#855b91,#452960);
+}
+.trial-panel small { display:block; margin:7px 0 4px; color:#87565a; }
+.trial-panel .trial-stars { font-size:36px; gap:9px; color:#e3cbba; }
+.trial-panel .trial-stars i { -webkit-text-stroke:1px #a45d35; text-shadow:0 1px 1px #fff; }
+.trial-panel .trial-stars .lit { color:#ffce45; }
+.trial-panel h4 {
+  margin:14px 0 7px; display:flex; align-items:center; gap:9px;
+  font-size:16px; letter-spacing:1px;
+}
+.trial-panel h4::before,.trial-panel h4::after {
+  content:""; height:1px; flex:1; background:linear-gradient(90deg,transparent,#c69261);
+}
+.trial-panel h4::after { transform:rotate(180deg); }
+.trial-row {
+  display:flex; align-items:center; gap:8px; padding:9px 12px; text-align:left;
+  background:#c8937530; border-bottom:1px solid #bc876d55; font-size:clamp(14px,3.8vw,16px);
+}
+.trial-row span { flex:1; }
+.trial-row b { font-family:system-ui; white-space:nowrap; color:#884939; }
+.trial-row i { color:#905661; font:bold 18px/1 Arial; }
+.trial-row .met { color:#49702b; }
+.trial-limit { margin-top:10px; }
+.trial-limit .trial-row { background:none; border:0; padding-block:4px; }
+.trial-panel p { font-size:14px; margin:12px 0 0; }
+.trial-panel footer { display:flex; justify-content:center; gap:8px; margin:18px 0 0; }
+.trial-panel footer button {
+  height:46px; flex:1; max-width:225px;
+  border-radius:26px; border:1px solid #bc865e; background:#fff0dc;
+  color:#663b42; font-weight:700; font-size:16px;
+}
+.trial-panel footer .main {
+  background:linear-gradient(#9466a9,#492762); border:2px solid #ffda91;
+  color:#fff2bf; box-shadow:0 2px 5px #57294166,inset 0 0 0 2px #541c4644;
+}
+.trial-panel.success {
+  background:linear-gradient(#392050 0,#794675 14%,#f2d6da 31%,#fcebd7 64%,#e7cade);
+}
+.trial-panel.success h2 { font-size:32px; color:#fff2be; text-shadow:0 0 14px #ff9c26,0 2px 1px #79321c; }
+.trial-panel.success .trial-stars { font-size:43px; margin:4px 0 15px; }
+.trial-panel.success .lit,.trial-panel.success .met {
+  animation:trial-light .36s calc(var(--i) * .16s) backwards;
+}
+.trial-panel.success::after {
+  content:""; position:absolute; inset:-25px 0 auto; height:200px; z-index:-1; pointer-events:none;
+  background:url(assets/vfx/gold_dust.png) center / 100% auto no-repeat;
+  animation:trial-dust 2.6s infinite alternate ease-in-out;
+}
+.trial-return { background:none; color:#60304c; margin:5px auto -7px; padding:10px; font-size:15px; }
+@keyframes trial-light { from {opacity:.15;scale:.65} 65% {scale:1.15} }
+@keyframes trial-dust { from {opacity:.45} to {transform:translateY(-12px)} }
+@media (prefers-reduced-motion:reduce) {
+  .trial-map *, .trial-map *::before, .trial-panel *, .trial-panel::after, .modal-overlay:has(.trial-panel) { animation:none!important; }
+}
+.trial-row::before {
+  content:""; flex:0 0 21px; height:21px;
+  background:center / contain no-repeat url(assets/court/book.png);
+}
+.trial-row.preserveSpecials::before { background-image:url(assets/court/shield.png); }
+.trial-row.preserveInitialCore::before { background-image:url(assets/court/book.png); }
+.trial-row.maxBooksUsed::before { background-image:url(assets/court/red-book.png); }
+.trial-limit .trial-row { border-top:1px solid #b27d7466; padding-top:10px; }
+.trial-limit .trial-row::before { background-image:url(assets/court/bolt.png); }
+.trial-panel:not(.success) footer .main {
+  background:linear-gradient(#9360a05c,#2811438c),url(assets/moon/moonhall.webp) center 32% / cover;
+}
+.trial-map .trial-node.done .trial-stars { background:#5d311d; border-radius:15px; padding:0 4px 3px; }
+@container (max-width:374px) {
+  .game-screen .trial-chip.special-goal::before { display:none; }
+  .game-screen .trial-chip.special-goal { padding-inline:.9cqw; letter-spacing:0; }
+}
+@media (max-height:680px) {
+  .trial-panel { padding-block:15px; }
+  .trial-panel h4 { margin:9px 0 5px; }
+  .trial-row { padding-block:6px; }
+  .trial-panel footer { margin-top:12px; }
+  .trial-panel.success .trial-stars { margin-bottom:8px; font-size:35px; }
+}
+
+/* Shared silk windows in the original web client. Keep the victory illustration intact. */
+#modal-root :is(.modal-panel:not(.victory-panel),.trial-panel) {
+  width:min(100%,410px);
+  padding:clamp(47px,8dvh,64px) 9% clamp(44px,8dvh,64px);
+  padding-inline:min(9vw,40px);
+  background:none;
+  border:0; box-shadow:none; border-radius:0;
+  border-image:url(assets/moon/trial-silk.webp) 222 171 fill / min(24vw,100px) min(19vw,82px);
+  color:#673846;
+  font-family:"STKaiti","KaiTi","Noto Serif CJK SC",serif;
+}
+#modal-root .trial-panel::before { display:none; }
+#modal-root .trial-panel.success h2 { color:#8b4522; text-shadow:0 1px #fff; }
+#modal-root .trial-panel.success::after { opacity:.28; top:0; }
+#modal-root .modal-panel:not(.victory-panel) .modal-body { padding:8px 0; }
+#modal-root .modal-panel:not(.victory-panel) .modal-title {
+  width:100%; min-height:36px; color:#663747; text-shadow:none;
+  font-size:23px; border:0; padding:0; margin:0 auto 12px;
+}
+#modal-root :is(.modal-lead,.confirm-message,.rules-content,.rules-content p,.rules-content li) {
+  color:#724455; text-shadow:none;
+}
+#modal-root :is(.rules-content h3,.rules-content strong) { color:#a45437; }
+#modal-root :is(.modal-close,.trial-close) {
+  top:9%; right:6%; width:44px; height:44px;
+  border:0; box-shadow:none; font-size:0; padding:0;
+  background:transparent url(assets/moon/dialog-controls.webp) left center / 900% 100% no-repeat;
+}
+#modal-root .modal-close svg { display:none; }
+#modal-root :is(.btn,.trial-panel footer button) {
+  min-height:48px; padding:0 10px; border:0; box-shadow:none;
+  background:none; border-image:url(assets/court/silk/secondary.webp) 0 103 fill / 0 27px;
+  text-shadow:none; color:#633345; border-radius:0;
+}
+#modal-root :is(.btn.primary,.trial-panel footer .main,.confirm-panel .btn.danger) {
+  border-image-source:url(assets/court/silk/primary.webp); color:#fff4c9; text-shadow:0 1px 3px #501f4c;
+}
+#modal-root .modal-actions { justify-content:center; }
+#modal-root .modal-actions .btn { flex:1; max-width:210px; }
+#modal-root .settings-list { gap:4px; }
+#modal-root .settings-list .btn:not(.primary) {
+  border-image:none; background:#b0735915; border-bottom:1px solid #c2876645; min-height:42px;
+  justify-content:flex-start; padding-inline:12px; gap:12px;
+}
+#modal-root .settings-list .btn:not(.primary)::before {
+  content:""; width:29px; height:29px;
+  background:url(assets/moon/dialog-controls.webp) var(--control,75%) center / 900% 100% no-repeat;
+}
+.settings-list [data-action=toggle-sound] { --control:12.5%; }
+.settings-list [aria-pressed=false] { --control:25%; }
+.settings-list [data-action=settings-restart] { --control:37.5%; }
+.settings-list [data-action=settings-leave] { --control:50%; }
+.settings-list [data-action=settings-clear-data] { --control:62.5%; }
+#modal-root .settings-list .btn.danger { color:#aa4146; }
+#modal-root .settings-list .btn.primary { order:1; text-align:center; justify-content:center; width:80%; margin:8px auto 0; }
+
+/* Match the Canvas client with the same sliced artwork. */
+.game-screen .stat-row .stat-chip {
+  background:url(assets/court/court-ui.webp) 75% 11% / 900% 235% no-repeat;
+  border-image:none; padding:0 0 0 15%;
+}
+.game-screen .stat-row .current { background-position-x:87.5%; }
+.stat-row .stat-chip > div {
+  position:absolute; inset:0 7% 0 30%; display:flex; justify-content:center; align-items:center; gap:2cqw; white-space:nowrap;
+}
+.stat-row .stat-chip .stat-label { font-size:clamp(9px,2.8cqw,16px); }
+.game-screen :is(.progress-section,.panel-tag,.special-goal:not(.lost),.pet-type,.round-reroll,.round-hint,.round-pill) {
+  border-image:url(assets/court/silk/tag.webp) 0 98 fill / 0 min(26%,var(--pill-h));
+}
+.game-top .icon-btn,.trial-map header button,.chapter-screen .icon-btn,.home-screen .home-settings {
+  background:transparent url(assets/court/court-ui.webp) 37.5% center / 900% 100% no-repeat;
+  box-shadow:none; border:none;
+}
+.game-top [data-action=open-settings],.home-screen .home-settings { background-position-x:50%; }
+.home-settings svg,.chapter-screen .icon-btn svg { display:none; }
+.trial-node.done .trial-stone { background-position-x:20%; }
+.trial-node.locked .trial-stone { background-position-x:40%; }
+.trial-node b { color:#672e47; text-shadow:0 1px 2px #ffe5ca; }
+.home-screen .mode-btn,.chapter-screen .chapter-row {
+  background:none; border:0; box-shadow:none;
+  border-image:url(assets/court/silk/tag.webp) 0 98 fill / 0 38px;
+}
+.home-screen .mode-btn { border-image-source:url(assets/court/silk/primary.webp); }
+.chapter-screen .chapter-row.locked { filter:grayscale(.8); }
+.chapter-screen .chapter-row.current { filter:brightness(1.38); }
+.chapter-screen .chapter-row :is(.chapter-title,.chapter-title b,.chapter-meta,.chapter-state,.chapter-progress) {
+  color:#ffebcc; text-shadow:0 1px 2px #381e42;
+}
+.loading-screen { background:#140e32b3; }
+.loading-screen .loading-panel,.home-screen .logo-plaque,.loading-screen .loading-plaque,.chapter-screen .stage-progress {
+  border:0; box-shadow:none; background:none;
+  border-image:url(assets/court/silk/tag.webp) 0 98 fill / 0 30px;
+}
+.loading-screen .loading-panel { border-image:url(assets/court/silk/board.webp) 78 fill / 32px; }
+.loading-screen .loading-plaque { border-image:none; }
+.home-screen .mode-btn,.chapter-screen .chapter-row { min-height:68px; }
+.chapter-screen .chapter-row.locked { opacity:.84; }
+.game-screen .pet-side .beast-frames {
+  width:76%; top:-9%; background:url(assets/moon/avatars.webp) left center / 600% 100%;
+  border-radius:19%; box-shadow:inset 0 0 0 2px #e5b67a;
+}
+.game-screen .beast-frames .cat-body,.game-screen .beast-frames .cat-tail { display:none; }
+.game-screen .beast-frames::after {
+  inset:-15%; clip-path:none; background:url(assets/court/frames.webp) left center / 400% 100%;
+}
+.game-screen .pet-side .pet-name,.game-screen .pet-side .pet-count {
+  text-shadow:0 0 3px #200a31,0 1px 3px #1c0c27,0 1px 4px #140823;
 }

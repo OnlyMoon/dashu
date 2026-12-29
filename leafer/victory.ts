@@ -1,3 +1,5 @@
+import { silkButton } from './dialogs'
+import { trialScores } from './trials'
 import { spirit } from './spirits'
 import { portrait } from './victory-layers'
 import { Brush, cell, clamp, mix } from './draw'
@@ -10,6 +12,12 @@ const ease = (t: number) => 1 - (1 - clamp(t)) ** 3
 export function actions(game: Game) {
   const { mode, stageIndex } = game.run
   const final = !stages[mode][stageIndex]
+  if (mode === 'challenge')
+    return [
+      { id: final ? 'map' : 'next', label: final ? '返回地图' : '下一关', x: 195, y: 691, w: 208, h: 44 },
+      ...(final ? [] : [{ id: 'map', label: '返回地图', x: 118, y: 737, w: 137, h: 38 }]),
+      { id: 'retry', label: '重新挑战', x: final ? 195 : 272, y: 737, w: 137, h: 38 },
+    ]
   const replay = { id: 'retry', label: '再来一次', x: final ? 195 : 267, y: 726, w: 110, h: 42 }
   return [
     { id: final ? 'home' : 'next', label: final ? '返回主页' : '下一关', x: 195, y: 664, w: 211, h: 56 },
@@ -27,12 +35,18 @@ function headline(b: Brush, game: Game, t: number) {
   const zoom = 1 + 0.28 * (1 - ease(t))
   c.scale(zoom, zoom)
   const mode = r.mode === 'classic' ? '经典' : '挑战'
-  b.text(mode + '  ·  第 ' + r.stageIndex + ' 关', 0, -35, 13, '#ffe7be')
+  b.text(
+    mode + '  ·  第 ' + r.stageIndex + ' 关' + (game.stage.name && !r.legacy ? ' · ' + game.stage.name : ''),
+    0,
+    -35,
+    13,
+    '#ffe7be',
+  )
   c.font = '900 41px "STKaiti", "KaiTi", serif'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.lineJoin = 'round'
-  const title = game.perfect ? '完美通关' : '全红通关'
+  const title = r.mode === 'challenge' ? '挑战成功' : '全红通关'
   const ink = c.createLinearGradient(0, -20, 0, 24)
   ink.addColorStop(0, '#fffde8')
   ink.addColorStop(0.42, '#ffeb9f')
@@ -63,36 +77,35 @@ function results(b: Brush, game: Game, t: number) {
   c.save()
   c.globalAlpha = clamp(t * 2)
   c.translate(0, 24 * (1 - ease(t)))
-  const count = r.pet.filter((s) => s.tier === 'sp').length
-  const stats = [
-    ['本局用书', r.usedBooks],
-    ['最佳用书', game.best],
-    r.mode === 'classic'
-      ? ['全红技能', r.pet.length + '/' + r.pet.length]
-      : ['保留特殊', count + '/' + r.specialNames.length],
-  ]
-  for (const y of [546, 617]) {
-    const line = c.createLinearGradient(20, y, 370, y)
-    line.addColorStop(0, 'rgba(255,198,93,0)')
-    line.addColorStop(0.5, '#ffe4a4')
-    line.addColorStop(1, 'rgba(255,198,93,0)')
-    c.fillStyle = line
-    c.fillRect(20, y, 350, 1)
-  }
-  stats.forEach(([label, value], i) => {
-    const x = 83 + i * 112
-    if (i) {
-      c.fillStyle = '#8e674d'
-      c.fillRect(x - 56, 564, 1, 36)
+  if (r.mode === 'challenge') trialScores(b, game, t)
+  else {
+    const stats = [
+      ['本局用书', r.usedBooks],
+      ['最佳用书', game.best],
+      ['全红技能', r.pet.length + '/' + r.pet.length],
+    ]
+    for (const y of [546, 617]) {
+      const line = c.createLinearGradient(20, y, 370, y)
+      line.addColorStop(0, 'rgba(255,198,93,0)')
+      line.addColorStop(0.5, '#ffe4a4')
+      line.addColorStop(1, 'rgba(255,198,93,0)')
+      c.fillStyle = line
+      c.fillRect(20, y, 350, 1)
     }
-    b.text(label, x, 565, 12, '#f1d9ce')
-    b.text(value, x, 593, 24, i ? '#fff1c4' : '#ffcb5e')
-  })
+    stats.forEach(([label, value], i) => {
+      const x = 83 + i * 112
+      if (i) {
+        c.fillStyle = '#8e674d'
+        c.fillRect(x - 56, 564, 1, 36)
+      }
+      b.text(label, x, 565, 12, '#f1d9ce')
+      b.text(value, x, 593, 24, i ? '#fff1c4' : '#ffcb5e')
+    })
+  }
   c.globalAlpha = clamp((t - 0.3) / 0.7)
   for (const { label, x, y, w, h } of actions(game)) {
-    const primary = y === 664
-    b.courtButton(x, y, w, h, primary)
-    b.text(label, x, y, primary ? 21 : 13, primary ? '#fff1c5' : '#ffe2af')
+    const primary = y === 664 || y === 691
+    silkButton(b, label, x, y, w, primary)
   }
   c.restore()
 }
@@ -119,7 +132,7 @@ function gather(b: Brush, game: Game, age: number) {
 
 export function shadePortrait(c: CanvasRenderingContext2D) {
   const shade = c.createLinearGradient(0, 40, 0, 625)
-  shade.addColorStop(0, '#100a23')
+  shade.addColorStop(0, '#100a2300')
   shade.addColorStop(0.13, 'rgba(16,10,35,0.24)')
   shade.addColorStop(0.36, 'rgba(16,10,35,0)')
   shade.addColorStop(0.73, 'rgba(16,10,35,0)')
@@ -155,7 +168,7 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
     c.globalAlpha = reveal
     c.fillStyle = '#100a23'
     c.fillRect(0, top, 390, height)
-    b.img('victorySky', 195, 332.5, 390, 585)
+    b.img('palace', 195, 312.5, 625 / 1.5, 625)
     c.save()
     if (animated) {
       // Only the lower, stationary part of the book sits behind the scores.
@@ -179,7 +192,13 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
       c.save()
       c.globalAlpha = clamp((age - 660) / 230) * clamp((1780 - age) / 250)
       b.text('万 法 归 卷', 195, 598 - 18 * ease((age - 660) / 800), 25, '#ffdd88')
-      b.text(game.run.pet.length + ' 项技能  ·  全部点亮', 195, 621, 13, '#fff0d3')
+      b.text(
+        game.run.mode === 'challenge' ? '必达条件已完成' : game.run.pet.length + ' 项技能  ·  全部点亮',
+        195,
+        621,
+        13,
+        '#fff0d3',
+      )
       c.restore()
     }
     c.save()

@@ -2,6 +2,22 @@ declare function require(path: string): any
 export const data = require('../generated/cbg-skills.js')
 export const rules = require('../config/rules.js')
 export const stages = require('../config/stages.js').data
+const goals = require('../config/goals.js')
+export type GoalRow = { type: string; label: string; actual: number; target: number; done: boolean }
+export type Verdict = {
+  meter: { label: string; value: number; total: number }
+  required: GoalRow[]
+  optional: GoalRow[]
+  limit: GoalRow | null
+  custom: boolean
+  won: boolean
+  failed: boolean
+  reason: string
+  stars: number
+}
+export function evaluate(stage: any, run?: Run): Verdict {
+  return goals.evaluate(stage, run)
+}
 const save = require('../run-save.js')
 const { createGameEngine } = require('../engine.js')
 const deps = {
@@ -30,9 +46,12 @@ type Run = {
   usedBooks: number
   combo: number
   history: unknown[]
+  initialCore: string[]
+  legacy?: boolean
+  settled?: boolean
   specialNames: string[]
 }
-type RecordData = { bestBooks: number; perfect: boolean; perfectBestBooks: number | null }
+type RecordData = { stars?: number; bestBooks: number; perfect: boolean; perfectBestBooks: number | null }
 export const roles = ['cat', 'fox', 'phoenix', 'deer', 'dragon', 'rabbit'] as const
 export type Spirit = (typeof roles)[number]
 export const classes: Record<Spirit, 1 | 2 | 3> = {
@@ -71,6 +90,9 @@ export class Game {
       const saved = store.read()
       const raw = JSON.parse(saved || '{}')
       if (raw.progress?.classic && raw.progress?.challenge) this.progress = raw.progress
+      for (const clear of Object.values(this.progress.challenge)) {
+        clear.stars ??= clear.perfect ? 3 : 1
+      }
       this.atHome = saved ? !!raw.home : homeOnFirstVisit
       const run = save.normalize(raw.run, { skills, engine, getStage, rules })
       if (run) {
@@ -80,6 +102,7 @@ export class Game {
           this.rollSpirit()
           this.persist()
         }
+        this.settleTrial()
         return
       }
     } catch (error) {
@@ -97,15 +120,30 @@ export class Game {
   get stage() {
     return getStage(this.run.mode, this.run.stageIndex)
   }
+  get trial() {
+    return this.run.mode === 'challenge' ? evaluate(this.stage, this.run) : null
+  }
+  settleTrial() {
+    const r = this.run
+    if (r.settled || r.mode !== 'challenge') return
+    const verdict = this.trial!
+    if (!verdict.won && !verdict.failed) return
+    const progress = { clears: this.progress.challenge, unlocked: this.unlocked('challenge') }
+    this.progress.challenge = goals.updateProgress(
+      progress,
+      r.stageIndex,
+      stages.challenge.length,
+      r.usedBooks,
+      verdict,
+    ).clears
+    r.settled = true
+    this.persist()
+  }
   get won() {
-    return engine.redCount(this.run.pet) === this.stage.n
+    return this.trial?.won ?? engine.redCount(this.run.pet) === this.stage.n
   }
   get perfect() {
-    return (
-      this.run.mode === 'challenge' &&
-      (rules.perfectRequiresSpecial === false || this.run.specialNames.length > 0) &&
-      this.run.specialNames.every((name) => this.run.pet.some((s) => s.name === name))
-    )
+    return this.trial?.stars === 3
   }
   get best() {
     return this.progress[this.run.mode][this.run.stageIndex]?.bestBooks
@@ -154,6 +192,7 @@ export class Game {
       attackType,
       pet: engine.sortPet(pet),
       cards: engine.drawRound(pet, { attackType }),
+      initialCore: pet.filter((s: Skill) => s.tier === 'high').map((s: Skill) => s.name),
       specialNames: pet.filter((s: Skill) => s.tier === 'sp').map((s: Skill) => s.name),
       usedBooks: 0,
       combo: 0,
@@ -163,7 +202,7 @@ export class Game {
   }
   reroll() {
     const r = this.run
-    if (this.won) return
+    if (!r.cards.length) return
     const cards = engine.drawRound(r.pet, {
       attackType: r.attackType,
       excludeNames: r.cards.map((s) => s.name),
@@ -181,15 +220,18 @@ export class Game {
     const blue = this.stage.forceBlue ? old.findIndex((s) => engine.isBlueTier(s.tier)) : -1
     const active = blue < 0 ? engine : createGameEngine({ ...deps, rng: () => (blue + 0.5) / old.length })
     const { pet, result } = active.applyBook(old, card.name, r.usedBooks)
-    const win = engine.redCount(pet) === old.length
-    const cards = win ? [] : engine.drawRound(pet, { attackType: r.attackType })
+    const trial =
+      r.mode === 'challenge' ? evaluate(this.stage, { ...r, pet, usedBooks: r.usedBooks + 1 }) : null
+    const win = trial?.won ?? engine.redCount(pet) === old.length
+    const failed = !!trial?.failed
+    const cards = win || failed ? [] : engine.drawRound(pet, { attackType: r.attackType })
     const success = result.redAfter > result.redBefore && engine.isBlueTier(result.lost.tier)
     r.pet = engine.sortPet(pet)
     r.cards = cards
     r.usedBooks++
     r.combo = success ? r.combo + 1 : 0
     r.history = [...r.history, { ...result, n: old.length }].slice(-save.HISTORY_LIMIT)
-    if (win) {
+    if (win && !trial) {
       const records = this.progress[r.mode],
         prev = records[r.stageIndex]
       records[r.stageIndex] = {
@@ -201,7 +243,7 @@ export class Game {
       }
     }
     this.persist()
-    return { index, card, old, result, success, win }
+    return { index, card, old, result, success, win, failed }
   }
 }
 export type Move = NonNullable<ReturnType<Game['play']>>

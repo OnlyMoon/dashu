@@ -5,14 +5,14 @@
  * - 刷新 / 关闭页面后直接恢复当前关卡、灵宠技能顺序、用书数、待用红书与本局战报；
  * - 同时恢复本局攻击流派，并校验手牌不会混入另一流派的物理 / 法术书、
  *   不会出现不匹配流派辅助，也不会违反同类型表；
- * - 主动返回主页 / 选关、重新开始或通关后由页面清除；
+ * - 主动返回主页 / 选关、重新开始或经典通关后由页面清除；
  * - 读取时按技能表、关卡表与规则配置做校验，损坏或过期的残局会被丢弃。
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module !== 'undefined' && module.exports ? require('./config/goals') : root.TrialGoals);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.RunSave = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (goals) {
   'use strict';
 
   const VERSION = 1;
@@ -161,34 +161,6 @@
     for (const group of sameTypeGroups) {
       if (group.filter((name) => petNames.has(name)).length > 1) return null;
     }
-    const won = engine.redCount(sortedPet) === n;
-
-    const declaredCardCount = Number(rules.cardCount);
-    const cardCount = Number.isFinite(declaredCardCount) && declaredCardCount > 0
-      ? Math.floor(declaredCardCount)
-      : 3;
-    const cardTiers = new Set(
-      Array.isArray(rules.cardTiers) && rules.cardTiers.length ? rules.cardTiers : ['high']
-    );
-    const cards = normalizeCards(raw.cards, {
-      won,
-      cardCount,
-      cardTiers,
-      attackType,
-      mainBooks,
-      supportTypeFilter,
-      skills,
-      petNames,
-    });
-    if (!cards) return null;
-    for (const group of sameTypeGroups) {
-      const petMembers = group.filter((name) => petNames.has(name));
-      const cardMembers = cards.filter((card) => group.includes(card.name));
-      if (petMembers.length > 1) return null;
-      if (cardMembers.length > 1) return null;
-      if (petMembers.length && cardMembers.length) return null;
-    }
-
     const usedBooks = toInt(raw.usedBooks, 0, MAX_INT);
     const combo = toInt(raw.combo, 0, MAX_INT);
 
@@ -207,6 +179,45 @@
       if (sortedPet.some((entry) => entry.tier === 'sp' && !specialNames.includes(entry.name))) return null;
     }
 
+    const legacy = mode === 'challenge' && raw.goalVersion == null;
+    const initialCore = [];
+    if (mode === 'challenge' && !legacy) {
+      if (raw.goalVersion !== 1 || !Array.isArray(raw.initialCore)) return null;
+      const expected = goals.coreNames(stage);
+      if (raw.initialCore.length !== expected.length || !expected.every(name => raw.initialCore.includes(name))) return null;
+      initialCore.push(...raw.initialCore);
+    }
+    const verdict = mode === 'challenge'
+      ? goals.evaluate(stage, { pet: sortedPet, specialNames, initialCore, usedBooks, legacy })
+      : { won: engine.redCount(sortedPet) === n, failed: false };
+    const { won, failed } = verdict;
+
+    const declaredCardCount = Number(rules.cardCount);
+    const cardCount = Number.isFinite(declaredCardCount) && declaredCardCount > 0
+      ? Math.floor(declaredCardCount)
+      : 3;
+    const cardTiers = new Set(
+      Array.isArray(rules.cardTiers) && rules.cardTiers.length ? rules.cardTiers : ['high']
+    );
+    const cards = normalizeCards(raw.cards, {
+      won: won || failed,
+      cardCount,
+      cardTiers,
+      attackType,
+      mainBooks,
+      supportTypeFilter,
+      skills,
+      petNames,
+    });
+    if (!cards) return null;
+    for (const group of sameTypeGroups) {
+      const petMembers = group.filter((name) => petNames.has(name));
+      const cardMembers = cards.filter((card) => group.includes(card.name));
+      if (petMembers.length > 1) return null;
+      if (cardMembers.length > 1) return null;
+      if (petMembers.length && cardMembers.length) return null;
+    }
+
     const history = normalizeHistory(raw.history, n, skills, engine);
 
     return {
@@ -219,6 +230,10 @@
       history,
       specialNames,
       won,
+      failed,
+      initialCore,
+      legacy,
+      settled: (won || failed) && raw.settled === true,
       attackType,
     };
   }
@@ -227,6 +242,10 @@
     const source = snapshot && typeof snapshot === 'object' ? snapshot : {};
     return {
       version: VERSION,
+      ...(source.mode === 'challenge' ? {
+        settled: source.settled === true,
+        ...(source.legacy || !source.initialCore ? {} : { goalVersion: 1, initialCore: source.initialCore.slice() }),
+      } : {}),
       mode: source.mode,
       stageIndex: source.stageIndex,
       attackType: source.attackType,

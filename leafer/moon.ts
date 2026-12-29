@@ -1,3 +1,4 @@
+import { court } from './dialogs'
 import type { Brush } from './draw'
 import { Game, stages, names, classes, roles } from './model'
 import { spirit } from './spirits'
@@ -43,12 +44,12 @@ export class MoonMenu {
       c.fillStyle = '#160e30'
       c.fillRect(0, 0, 390, height)
       const skyHeight = Math.max(height, width * 1.5)
-      b.img('victorySky', left + width / 2, skyHeight / 2, skyHeight / 1.5, skyHeight)
+      b.img('palace', left + width / 2 + (gallery ? 55 : 0), skyHeight / 2, skyHeight / 1.5, skyHeight)
       const shade = c.createLinearGradient(0, 0, 0, height)
       shade.addColorStop(0, '#150d3099')
       shade.addColorStop(0.32, '#150d3000')
       shade.addColorStop(0.65, '#150d3044')
-      shade.addColorStop(1, '#100a23')
+      shade.addColorStop(1, '#100a2380')
       c.fillStyle = shade
       c.fillRect(0, 0, 390, height)
     }
@@ -205,7 +206,7 @@ export class MoonMenu {
       fade.addColorStop(1, '#160d2844')
       c.fillStyle = fade
       c.fillRect(0, 650 * s, 592, H)
-      b.img('settings', 545, 110 * s, 46)
+      court(b, 'gear', 545, 110 * s, 55)
       hit(545, 110 * s, 76, 76, () => this.go('settings'))
       ;['图鉴', '成就', '仙途', '任务'].forEach((label, i) => {
         const x = i < 2 ? 63 : 535,
@@ -271,8 +272,7 @@ export class MoonMenu {
       box(-18, 114 * s, 392, 1067 * s, 18, '#2c1b41dc', '#aa8299', 1.5)
       const line = '#ca9c8377',
         fs = s > 1.2 ? 1.21 : 1
-      box(-24, -4, 137, 82 * s, 38, '#4a34648a', '#e2b784', 2)
-      arrow(61, 39 * s, -1, 1.14)
+      court(b, 'back', 61, 39 * s, 68)
       hit(57, 40 * s, 115, 80 * s, () => this.go('home'))
       text('图鉴', 193, 39 * s, 43 * fs, gold, 106, true)
       dot(287, 39 * s, 21, '#e6c083')
@@ -321,7 +321,7 @@ export class MoonMenu {
         slot++
         const locked = i >= roles.length,
           active = i === this.selected
-        const h = Math.min(174 * s, 238),
+        const h = Math.min(174 * s, 109 + 30 * fs),
           w = 109,
           top = y - h / 2
         c.save()
@@ -339,7 +339,7 @@ export class MoonMenu {
         const labelH = 30 * fs
         const imageH = h - labelH
         const mid = top + (h - labelH) / 2
-        if (!locked) b.avatar(roles[i], x, mid, Math.max(w, imageH), false)
+        if (!locked) b.avatar(roles[i], x, mid, w * 0.92, true, active)
         else sprite('cards', a, v, 326, 329, x, mid, Math.min(imageH, 183), imageH)
         if (locked) {
           c.fillStyle = '#21193083'
@@ -376,8 +376,8 @@ export class MoonMenu {
     if (this.notice) {
       const w = gallery ? 960 : 592
       const y = H * 0.51
-      box(w * 0.14, y - 36, w * 0.72, 72, 22, '#201432f5', '#ecc38b', 2)
-      text(this.notice, w / 2, y, gallery ? 31 : 23, gold, w * 0.67)
+      court(b, 'tag', w / 2, y, w * 0.79, gallery ? 118 : 91)
+      text(this.notice, w / 2, y, gallery ? 31 : 23, gold, w * 0.61)
     }
     c.restore()
   }

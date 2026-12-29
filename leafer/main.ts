@@ -1,3 +1,6 @@
+import { court } from './dialogs'
+import { silkButton, panelHeading, menuRow, control, script, ornament } from './dialogs'
+import { TrialMap, trialPanel } from './trials'
 import { MoonMenu } from './moon'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
@@ -23,6 +26,9 @@ type Menu =
   | 'settings'
   | 'victory'
   | 'levels'
+  | 'preview'
+  | 'details'
+  | 'failure'
   | 'info'
   | 'restart'
   | 'leave'
@@ -54,11 +60,11 @@ export async function launch(host: Host) {
     }
   }
   const base = layer(),
-    dragon = layer(230, 95, 106, 100)
+    petals = layer(230, 95, 106, 100)
   const panel = layer(128, 334, 254, 262)
   const tiles = layer(),
     overlay = layer()
-  const layers = [base, dragon, panel, tiles, overlay]
+  const layers = [base, petals, panel, tiles, overlay]
   let scale = 1,
     height = 844,
     offset = 0,
@@ -67,9 +73,10 @@ export async function launch(host: Host) {
     tileDirty = true,
     hint = 0,
     lastIdle = 0
-  let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : '',
-    page = 0,
+  let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : game.trial?.failed ? 'failure' : '',
     info: Skill | undefined
+  const map = new TrialMap()
+  let lastMap = 0
   const homeStart = Date.now()
   let lastHomeFrame = -Infinity
   let victoryStart = 0,
@@ -89,8 +96,10 @@ export async function launch(host: Host) {
       if (next === 'classic') {
         const index = game.unlocked('classic')
         start('classic', game.progress.classic[index] ? 1 : index)
-      } else if (next === 'challenge') open('levels')
-      else open(next)
+      } else if (next === 'challenge') {
+        open('levels')
+        map.enter(game.unlocked('challenge'), height)
+      } else open(next)
     },
     () => {
       dirty = true
@@ -145,8 +154,12 @@ export async function launch(host: Host) {
     node.paint()
   }
   function drawIdle(now: number) {
-    if (!lastIdle) paint(dragon, (b) => b.img('dragon', 283, 144, 95, 79))
-    dragon.node.y = (offset + dragon.y + 3 * Math.sin(now / 1600)) * scale
+    if (!lastIdle)
+      paint(petals, (b) => {
+        ornament(b, 'petals.png', 281, 142, 94)
+        ornament(b, 'sparkles.png', 304, 128, 40)
+      })
+    petals.node.y = (offset + petals.y + 3 * Math.sin(now / 1600)) * scale
     lastIdle = now || 1
   }
   function open(next: Menu) {
@@ -159,7 +172,12 @@ export async function launch(host: Host) {
     menu = next
     if ([previous, next].some((m) => m === 'home' || m === 'codex')) resize()
     dirty = true
-    if (next === 'levels') page = Math.floor((game.unlocked('challenge') - 1) / 10)
+  }
+  function returnMap() {
+    map.enter(game.run.stageIndex, height, true)
+    game.atHome = true
+    game.persist()
+    open('levels')
   }
   function start(m: Mode, n: number) {
     warningUntil = 0
@@ -178,7 +196,11 @@ export async function launch(host: Host) {
       buttons = actions(game).map((btn) => ({
         ...btn,
         action: () =>
-          btn.id === 'home' ? open('home') : start(r.mode, r.stageIndex + Number(btn.id === 'next')),
+          btn.id === 'map'
+            ? returnMap()
+            : btn.id === 'home'
+              ? open('home')
+              : start(r.mode, r.stageIndex + Number(btn.id === 'next')),
       }))
       return
     }
@@ -186,12 +208,39 @@ export async function launch(host: Host) {
       moon.draw(b, game, menu === 'codex', height, buttons)
       return
     }
+    if (menu === 'levels' || menu === 'preview') {
+      map.draw(
+        b,
+        game,
+        height,
+        host.reduced ? 0 : Math.sin(Date.now() / 640),
+        buttons,
+        (n) => {
+          map.selected = n
+          open('preview')
+        },
+        () => open('home'),
+      )
+      if (menu === 'levels') return
+      buttons = []
+    }
     b.c.fillStyle = '#0b071caf'
     b.c.fillRect(0, -offset, 390, height)
-    b.panel('board', 14, 142, 362, 560, 96, 96, 96, 0.55)
+    if (menu === 'preview' || menu === 'details' || menu === 'failure') {
+      const index = menu === 'preview' ? map.selected : r.stageIndex
+      trialPanel(
+        b,
+        game,
+        index,
+        menu,
+        button,
+        menu === 'failure' ? returnMap : () => open(menu === 'preview' ? 'levels' : ''),
+        () => start('challenge', index),
+      )
+      return
+    }
     function button(label: string, x: number, y: number, w: number, action?: () => void, primary = false) {
-      b.courtButton(x, y, w, 46, primary, !!action)
-      b.text(label, x, y, 15, action ? '#ffdf92' : '#908593')
+      silkButton(b, label, x, y, w, primary)
       if (action) buttons.push({ x, y, w, h: 46, action })
     }
     const home = () => open('home'),
@@ -199,22 +248,29 @@ export async function launch(host: Host) {
     if (menu === 'restart' || menu === 'leave' || menu === 'clear') {
       const reset = menu === 'clear',
         leaving = menu === 'leave'
-      b.text(reset ? '清除本地数据？' : leaving ? '离开本局？' : '重新开始本局？', 195, 320, 23)
-      b.text(
-        reset ? '将删除 Leafer 版全部进度和设置，无法恢复。' : '当前灵宠、技能顺序和用书进度将重置。',
-        195,
-        380,
-        13,
+      const cancel = () => (reset ? open('settings') : back())
+      const title = reset ? '清除本地数据' : leaving ? '离开本局' : '重新开始本局'
+      const top = panelHeading(b, title, 315, cancel, buttons)
+      control(b, reset ? 'erase.png' : leaving ? 'leave.png' : 'restart.png', 195, top + 124, 74)
+      const lines = reset
+        ? ['将删除本机的全部关卡进度和设置。', '清除后无法恢复。']
+        : [
+            leaving ? '离开后将放弃本局进度。' : '本局灵宠、技能和用书次数将重置。',
+            '已保存的通关记录不受影响。',
+          ]
+      lines.forEach((line, i) =>
+        script(b, line, 195, top + 183 + 25 * i, 15, i === 1 && reset ? '#b13d46' : '#734352', 275),
       )
-      button('取消', 122, 495, 132, () => (reset ? open('settings') : back()))
+      button('取消', 123, top + 261, 132, cancel)
       button(
-        '确认',
-        268,
-        495,
+        reset ? '确认清除' : leaving ? '离开' : '重新开始',
+        267,
+        top + 261,
         132,
         () => {
           if (leaving) {
-            home()
+            if (r.mode === 'challenge') returnMap()
+            else home()
             return
           }
           if (reset) {
@@ -225,59 +281,17 @@ export async function launch(host: Host) {
         },
         true,
       )
-    } else if (menu === 'levels') {
-      const list = stages.challenge,
-        unlocked = game.unlocked('challenge')
-      b.text('挑战 · 第 ' + (page + 1) + ' 大关', 195, 207, 21)
-      for (let i = 0; i < 10; i++) {
-        const n = page * 10 + i + 1,
-          record = progress.challenge[n]
-        if (list[n - 1])
-          button(
-            '第 ' + n + ' 关' + (record?.perfect ? ' ★' : record ? ' ✓' : n > unlocked ? ' · 锁' : ''),
-            123 + (i % 2) * 144,
-            270 + Math.floor(i / 2) * 56,
-            135,
-            n <= unlocked ? () => start('challenge', n) : undefined,
-            n === unlocked,
-          )
-      }
-      button(
-        '上一页',
-        110,
-        557,
-        116,
-        page
-          ? () => {
-              page--
-              dirty = true
-            }
-          : undefined,
-      )
-      button(
-        '下一页',
-        280,
-        557,
-        116,
-        (page + 1) * 10 < list.length
-          ? () => {
-              page++
-              dirty = true
-            }
-          : undefined,
-      )
-      button('返回', 195, 620, 150, home)
     } else if (menu === 'spirits') {
-      b.text('灵宠外观', 195, 219, 23, '#ffe49c')
-      b.text('外观不影响出书流派和技能概率', 195, 254, 12)
+      const top = panelHeading(b, '灵宠外观', 514, back, buttons)
+      script(b, '仅改变外观，流派和出书概率不变', 195, top + 88, 13, '#915d63')
       for (const [i, id] of roles.entries()) {
-        const x = 95 + (i % 3) * 100,
-          y = 309 + Math.floor(i / 3) * 122
-        b.avatar(id, x, y, 62)
-        const selected = game.progress.spirit === id
-        b.text(names[id], x, y + 43, 13, selected ? '#ffd269' : '#fff5db')
-        b.text(['物理型', '法术型', '肉盾型'][classes[id] - 1], x, y + 60, 11, '#f4dbb8')
-        if (selected) b.text('✓', x + 32, y - 20, 16, '#ffd269')
+        const x = 99 + (i % 3) * 96,
+          y = top + 150 + Math.floor(i / 3) * 120
+        const selected = progress.spirit === id
+        b.avatar(id, x, y, 66, true, selected)
+        script(b, names[id], x, y + 48, 15, selected ? '#953a79' : '#603141')
+        script(b, ['物理型', '法术型', '肉盾型'][classes[id] - 1], x, y + 67, 12, '#945c5e')
+        if (selected) control(b, 'selected.png', x + 27, y - 21, 28)
         buttons.push({
           x,
           y: y + 13,
@@ -291,33 +305,59 @@ export async function launch(host: Host) {
           },
         })
       }
-      button((game.progress.spirit ? '' : '✓  ') + '随机 · 灵猫或神凰', 195, 534, 230, () => {
+      button((game.progress.spirit ? '' : '✓  ') + '随机 · 灵猫或神凰', 195, top + 391, 228, () => {
         delete game.progress.spirit
         game.persist()
         lastIdle = 0
         back()
       })
-      button('返回', 195, 606, 150, back)
+      button('返回', 195, top + 454, 177, back, true)
     } else if (menu === 'settings') {
-      b.text('设置', 195, 235, 24)
-      button('音效 ' + (progress.sound ? '开' : '关'), 195, 320, 215, () => {
-        progress.sound = !progress.sound
-        audio.setEnabled(progress.sound)
-        game.persist()
-        dirty = true
-      })
-      if (!game.atHome) {
-        button('重新挑战', 195, 390, 215, () => open('restart'))
-        button('返回主页', 195, 460, 215, () => open('leave'))
+      const done = game.atHome ? home : back
+      const h = game.atHome ? 325 : 441
+      const top = panelHeading(b, '设 置', h, done, buttons)
+      let y = top + 118
+      const item = (
+        id: Parameters<typeof menuRow>[1],
+        label: string,
+        action: () => void,
+        toggle?: boolean,
+      ) => {
+        menuRow(b, id, label, y, toggle)
+        buttons.push({ x: 195, y, w: 274, h: 54, action })
+        y += 58
       }
-      button('清除本地数据', 195, 530, 215, () => open('clear'))
-      button(game.atHome ? '返回主页' : '继续游戏', 195, 608, 180, game.atHome ? home : back, !game.atHome)
+      item(
+        progress.sound ? 'sound.png' : 'silent.png',
+        '游戏音效',
+        () => {
+          progress.sound = !progress.sound
+          audio.setEnabled(progress.sound)
+          game.persist()
+        },
+        progress.sound,
+      )
+      if (!game.atHome) {
+        item('restart.png', '重新挑战', () => open('restart'))
+        item('leave.png', r.mode === 'challenge' ? '返回地图' : '返回主页', () => open('leave'))
+      }
+      item('erase.png', '清除本地数据', () => open('clear'))
+      button(game.atHome ? '返回主页' : '继续游戏', 195, top + h - 66, 207, done, true)
     } else if (menu === 'info' && info) {
-      b.icon(info, 195, 250, 70)
-      b.text(info.name, 195, 315, 21)
-      const lines = (info.description || '').match(/.{1,19}/gu) || []
-      lines.slice(0, 10).forEach((s, i) => b.text(s, 195, 360 + i * 22, 13))
-      button('返回', 195, 620, 160, back)
+      const lines = (info.description || '暂无技能说明').match(/.{1,16}/gu) || []
+      const h = 310 + lines.length * 25
+      const top = panelHeading(b, info.name, h, back, buttons)
+      b.icon(info, 195, top + 131, 69)
+      script(
+        b,
+        info.tier === 'sp' ? '特殊技能' : info.tier === 'high' ? '高级技能' : '低级技能',
+        195,
+        top + 190,
+        14,
+        '#95587d',
+      )
+      lines.forEach((line, i) => script(b, line, 195, top + 222 + 25 * i, 15, '#64384b', 266))
+      button('知道了', 195, top + h - 57, 174, back, true)
     }
   }
   function tap(x: number, y: number) {
@@ -327,6 +367,7 @@ export async function launch(host: Host) {
       if (btn) {
         audio.play('click')
         btn.action()
+        dirty = true
         buttons = []
       }
       return
@@ -337,6 +378,8 @@ export async function launch(host: Host) {
       tileDirty = true
       panel.node.x = left + panel.x * scale
     }
+    if (game.run.mode === 'challenge' && ((y > 345 && y < 383 && x > 210) || (y > 272 && y < 320)))
+      return open('details')
     if (x > 5 && x < 129 && y > 350 && y < 521) return open('spirits')
     if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
       const i = Math.floor((x - 16) / 121)
@@ -364,6 +407,26 @@ export async function launch(host: Host) {
       if (info) open('info')
     }
   }
+  let dragY: number | undefined
+  function scrollMap(delta: number) {
+    if (menu !== 'levels') return
+    map.pan(delta / scale, height)
+    buttons = []
+    dirty = true
+  }
+  scene.on(PointerEvent.DOWN, (e) => {
+    if (menu === 'levels') dragY = e.y
+  })
+  scene.on(PointerEvent.MOVE, (e) => {
+    if (dragY === undefined) return
+    scrollMap(dragY - e.y)
+    dragY = e.y
+  })
+  scene.on(PointerEvent.UP, () => {
+    dragY = undefined
+  })
+  if (!host.eventer && typeof window !== 'undefined')
+    window.addEventListener('wheel', (e) => scrollMap(e.deltaY))
   scene.on(PointerEvent.TAP, (e) => tap((e.x - left) / scale, e.y / scale - offset))
   function frame() {
     const now = Date.now(),
@@ -376,11 +439,14 @@ export async function launch(host: Host) {
         base,
         (b) => {
           if (moonPage) moon.stage(b, gallery, height, 0, animateHome ? 'sky' : 'both')
-          else if (!game.atHome) b.board(game)
+          else if (game.atHome && (menu === 'settings' || menu === 'clear')) {
+            moon.stage(b, false, height, 0, 'both')
+            moon.draw(b, game, false, height, [])
+          } else if (!game.atHome) b.board(game)
         },
         !moonPage,
       )
-      for (const l of [dragon, panel, tiles]) l.node.visible = !game.atHome
+      for (const l of [petals, panel, tiles]) l.node.visible = !game.atHome
       if (!game.atHome) paint(panel, (b) => b.skillPanel(game))
       panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
@@ -392,7 +458,7 @@ export async function launch(host: Host) {
       if (menu === 'victory') {
         // Cache the illustration, scores and buttons beneath the moving parts.
         paint(base, dialog)
-        for (const l of [dragon, panel, overlay]) l.node.visible = false
+        for (const l of [petals, panel, overlay]) l.node.visible = false
         tiles.node.visible = !host.reduced
         if (!victoryStart) victoryStart = now
         lastVictoryFrame = -Infinity
@@ -404,6 +470,10 @@ export async function launch(host: Host) {
       if (animateHome && now - lastHomeFrame >= 32) {
         paint(tiles, (b) => moon.stage(b, false, height, now - homeStart, 'pet'))
         lastHomeFrame = now
+      }
+      if (menu === 'levels' && !host.reduced && now - lastMap > 50) {
+        paint(overlay, dialog)
+        lastMap = now
       }
       if (moonPage) return
       if (menu === 'victory') {
@@ -443,6 +513,12 @@ export async function launch(host: Host) {
       }
       if (!finished && age >= end) {
         finished = true
+        game.settleTrial()
+        if (m.failed) {
+          move = undefined
+          open('failure')
+          return
+        }
         hint = now + 300
         if (m.win)
           audio.play('victory', { perfect: game.perfect, final: !stages[game.run.mode][game.run.stageIndex] })
@@ -487,7 +563,7 @@ export async function launch(host: Host) {
         b.c.restore()
         if (now >= hint) b.hints(game, now - hint)
         if (warningUntil) {
-          b.panel('pill', 62, 300, 266, 40)
+          court(b, 'tag', 195, 320, 278, 55)
           b.text(warning, 195, 320, 13, '#ffb598')
         }
         if (move && !host.reduced) {

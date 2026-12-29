@@ -1,0 +1,114 @@
+{
+  "style": "Top quality original Chinese fantasy anime RPG mobile game production art. Moonlit lilac, dusky violet, peach-pink and delicate champagne gold, hand-painted depth and exquisite materials. No text, no letters, no numbers, no watermark.",
+  "jobs": [
+    {
+      "id": "cloudsea",
+      "size": "1024x1536",
+      "background": "opaque",
+      "prompt": "A portrait full bleed environment painting for a vertical level map. Elevated aerial view high above billowing layers of soft lavender pink clouds winding down between jagged mountains and floating islets in ancient Chinese fairyland at purple blue dusk. Upper right an exquisite distant golden-lit Chinese pagoda on misty cliff under a luminous slender golden crescent moon, branches of delicate pink blossoms framing upper corners. Upper LEFT edge from 22% to 50% down: a charming adult anime cat spirit woman with two lilac cat ears, long flowing silver-lavender hair, violet eyes and embroidered violet robes, delicate golden and flower ornaments, languidly resting cheek in hand on a cloud looking gently right toward the map, partly submerged in clouds, compact vignette strictly in left third, her face about 12% image width. Entire center and right TWO THIRDS AND LOWER HALF a wide open unoccupied dusky lavender sea of swirling clouds, quiet medium purple values, shadow, mist and negative space for game overlays. A few scattered drifting pink petals. Subtle touches of gold linework edging clouds, foreground dark rock and cherry blossoms lower corners. Luminous, atmospheric, dreamy depth. No interface, no road, no nodes, no platforms, no coins, no map markers, no gold rings, no writing."
+    },
+    {
+      "id": "lotus",
+      "size": "1024x1536",
+      "grid": [
+        2,
+        3
+      ],
+      "names": [
+        "active",
+        "cleared",
+        "locked",
+        "star",
+        "primary",
+        "secondary"
+      ],
+      "target": [
+        384,
+        384
+      ],
+      "prompt": "Isolated transparent 2 column x 3 row sprite atlas, 6 separate fully rendered ornate game UI objects, all within precise invisible SQUARE tiles, generous transparent margins, each asset dead center of its tile, don't draw grid. Row 1 left: active level platform, luminous golden lotus bud open in a cup shape with gold edged faceted glowing petals on a floating elliptical gilded stone dais, huge plain blank pale honey-gold round pearl in center reserved for overlaid dark number. Row 1 right: identical lotus on stone dais but delicate glowing pink translucent petals, blank pale pink center. Row 2 left: identical lotus stone platform but unlit pale icy grey-lavender, NO LOCK just plain blank center. Row 2 right: one exquisite chunky five pointed yellow star, embossed beveled gold rim, pale bright highlight, clean game star. Row 3 left: wide horizontal 3:1 ornate amethyst enamel capsule button, elaborate luminous carved champagne gold filigree ends, empty violet interior. Row 3 right: same wide capsule button pale warm ivory enamel and gold trim, empty interior. NO text, no stars on platforms, no symbols or marks, no extra elements. Polished crisp cutouts on actual transparent alpha."
+    },
+    {
+      "id": "silk",
+      "size": "1024x1536",
+      "target": [
+        768,
+        1152
+      ],
+      "prompt": "A single EMPTY ornate Chinese xianxia game parchment dialog panel for a premium mobile game, portrait 2:3, centered, filling 96 percent of canvas, transparent outside. Front-facing. A gracefully scalloped rectangular ivory silk window, very thin champagne gold double outline and raised curving art nouveau Chinese cloud tracery, a small celestial crown-like upward arched peak ornament centered at top edge with a small diamond purple gemstone, fine lavender translucent flowing silk border, tasteful delicate spray of pale pink peach blossoms hugging upper left outer edge and a blooming pink lotus with small leaves and fine strands of gold at lower right outer corner. Thin amethyst silk sash sweeps behind bottom edge. Most important: huge clean very light warm creamy ivory blank interior, very subtle silk texture, NO interior decorations, no dividers, no text, no buttons, no symbols in center. Decorative borders within outer 8% only. No background. Avoid bulky gold. True alpha, no shadow behind."
+    },
+    {
+      "id": "ornaments",
+      "grid": [
+        3,
+        3
+      ],
+      "names": [
+        "close",
+        "sound",
+        "silent",
+        "restart",
+        "leave",
+        "erase",
+        "seal",
+        "selected",
+        "lock"
+      ],
+      "size": "1024x1024",
+      "target": [
+        192,
+        192
+      ],
+      "prompt": "A square 3 by 3 transparent sprite sheet of NINE polished Chinese fantasy UI icons. Strict exact 3x3 equal squares evenly spaced; one richly painted, clean silhouette, simple readable icon at the exact center of each cell with 15% transparent padding on each side. No shared frame. Style soft luminous amethyst purple enamel in antique gold, ivory highlights, small lotus motifs. First row: (1) a round amethyst button with a clear large ivory gold X for closing, (2) a little gold handbell ringing with a violet knot, (3) same bell with a diagonal slash for mute. Second row: (4) thick gold clockwise circular arrow around a purple gem for replay, (5) a gold mountain and pagoda on lavender clouds, (6) small rose-red lacquer trash bin with a gold lid. Last row: (7) violet blossom with gold center, (8) a round purple medallion with large gold check mark, (9) cute gold and purple padlock clearly visible. TRUE TRANSPARENT background. No captions, numerals, lettering or grid."
+    },
+    {
+      "id": "court",
+      "size": "1024x1024",
+      "grid": [
+        3,
+        3
+      ],
+      "names": [
+        "board",
+        "book",
+        "slot",
+        "back",
+        "gear",
+        "pedestal",
+        "best",
+        "current",
+        "tag"
+      ],
+      "target": [
+        384,
+        384
+      ],
+      "prompt": "Create one transparent game art sprite atlas, strict equal 3 by 3 grid, 9 isolated assets aligned exactly at each cell center, each asset width 92% of cell, no touching, no guides, NO lettering. Premium Chinese xianxia anime game UI, enchanted moonlit cherry blossoms, luminous lilac amethyst, pale champagne gold delicate wire filigree elegant lotus corners. Blank dark plum lacquer centers. Row 1: (1) full square dark amethyst game board, solid flat empty deep muted purple interior, very narrow fine gold border with tiny decorative lotus corners, almost square corners (2) full square vivid carmine RED silk book cover card blank, narrow gold filigree border (3) square dark purple inset empty slot with fine lavender gold outline and faint central engraved diamond. Row 2: (1) round violet enamel button gold left arrow (2) matching round violet button gold gear (3) open pink lavender lotus flower pedestal viewed from side with glowing gold elliptical ring. Row 3: THREE long horizontal ornate capsule title bars, each 3.6 times wider than tall, floating at cell center. dark amethyst plum velvet background with gold filigree outline and soft glints. (1) tiny gold crown on left end, rest blank (2) tiny gold closed book on left end rest blank (3) completely blank. NO text NO numbers NO background."
+    },
+    {
+      "id": "moonhall",
+      "size": "1024x1536",
+      "background": "opaque",
+      "prompt": "Portrait Chinese fantasy anime game environment, full bleed vertical wallpaper. Majestic starry royal violet night sky with a slender luminous champagne-gold crescent moon near upper center 25% down, a few sparkling drifting petals, ornate sprays of sakura peeking from top two corners. Dreamy subtle layered lavender clouds, misty violet mountain peaks, ancient ethereal Chinese palace with golden lantern lights on each side edge in middle distance. Bottom third open elegant dark purple jade courtyard floor with soft gold reflected highlights, inlaid fine circular concentric gold lines in perspective, small pink petals here and there. Symmetrical tranquil evening scene, softly luminous atmosphere, keep entire center quiet empty negative space, no characters, no figures, no dragon, no text no graphics no UI."
+    },
+    {
+      "id": "frames",
+      "size": "1024x1024",
+      "grid": [
+        2,
+        2
+      ],
+      "names": [
+        "portrait",
+        "chosen",
+        "petals",
+        "sparkles"
+      ],
+      "target": [
+        320,
+        320
+      ],
+      "prompt": "Strict 2x2 equal grid transparent sprite sheet of FOUR distinct Chinese fantasy mobile game UI sprites on alpha transparency. Each centered in its own half-width square tile, clear 8% margin. TOP LEFT: exactly square avatar picture FRAME with softly ROUNDED CORNERS radius 17%, two narrow polished champagne-gold raised lines sandwiching an amethyst enamel rim, a very small pink cherry blossom on lower right corner, empty transparent opening taking up 88% of width and height. TOP RIGHT: matching exact same square rounded thin avatar picture FRAME selected state with bright luminous pale gold rim, small pink cherry blossom on bottom right. Both frames have LARGE CLEAR TRANSPARENT HOLES in center, no background and no portraits. BOTTOM LEFT: airy spray of five loose pastel pink cherry petals drifting diagonally on thin arc of gold fairy dust, horizontally oriented, no branch. BOTTOM RIGHT: loose constellation of six magical four-pointed gold shining star sparks, transparent. No shadows, no labels, no paper, no typography, no grid lines."
+    }
+  ]
+}

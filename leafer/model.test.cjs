@@ -271,3 +271,49 @@ test('整轮待机固定躯干和脸部，仅部件沿关节运动', () => {
     assert.equal(stack.length, 0)
   }
 })
+
+test('挑战首关非全红过关，结算与恢复只记一次，老记录保留', () => {
+  const store = memory()
+  const game = new Game(store)
+  game.start('challenge', 1)
+  const index = game.run.pet.findIndex((s) => engine.isBlueTier(s.tier))
+  game.run.pet[index] = engine.makeInstance(game.run.cards[0].name, 1)
+  game.run.cards = []
+  game.run.usedBooks = 1
+  assert.equal(game.trial.won, true)
+  assert.equal(engine.blueCount(game.run.pet), 1)
+  game.persist()
+  const restored = new Game(store)
+  assert.equal(restored.unlocked('challenge'), 2)
+  assert.equal(restored.progress.challenge[1].stars, 3)
+  assert.equal(restored.run.settled, true)
+  const previous = store.read()
+  restored.settleTrial()
+  restored.reroll()
+  assert.equal(store.read(), previous)
+  assert.equal(restored.play(0), undefined)
+  const old = JSON.parse(previous)
+  delete old.progress.challenge[1].stars
+  old.run = null
+  store.write(JSON.stringify(old))
+  assert.equal(new Game(store).progress.challenge[1].stars, 3)
+})
+
+test('挑战次数耗尽后恢复失败结算，不解锁且可重新开始', () => {
+  const store = memory(),
+    game = new Game(store)
+  for (let i = 1; i < 4; i++)
+    game.progress.challenge[i] = { bestBooks: 5, perfect: false, perfectBestBooks: null }
+  game.start('challenge', 4)
+  game.run.usedBooks = game.stage.maxBooks
+  game.run.cards = []
+  game.persist()
+  const restored = new Game(store)
+  assert.equal(restored.trial.failed, true)
+  assert.equal(restored.unlocked('challenge'), 4)
+  assert.equal(restored.progress.challenge[1].stars, 1)
+  assert.equal(restored.play(0), undefined)
+  restored.start('challenge', 4)
+  assert.equal(restored.trial.failed, false)
+  assert.equal(restored.run.cards.length, 3)
+})

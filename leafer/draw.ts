@@ -1,3 +1,4 @@
+import { court, script, ornament } from './dialogs'
 import { data, engine, Game, names, roles, Spirit, rules, Skill } from './model'
 
 export const cell = (i: number) => ({ x: 172.5 + (i % 4) * 54.8, y: 406 + Math.floor(i / 4) * 47.8 })
@@ -31,51 +32,6 @@ export class Brush {
     c.shadowOffsetY = 1
     c.fillText(String(value), x, y, max)
     c.restore()
-  }
-  // Preserve the caps and corners of the original border images.
-  panel(
-    key: string,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    left = 58,
-    right = left,
-    top = 0,
-    scale = h / 102,
-  ) {
-    const im = this.images[key],
-      sx = [0, left, im.width - right, im.width],
-      sy = [0, top, im.height - top, im.height]
-    const k = Math.min(scale, w / (left + right)),
-      dx = [x, x + left * k, x + w - right * k, x + w],
-      dy = [y, y + top * k, y + h - top * k, y + h]
-    for (let j = 0; j < 3; j++)
-      for (let i = 0; i < 3; i++) {
-        if (dx[i + 1] > dx[i] && dy[j + 1] > dy[j])
-          this.c.drawImage(
-            im,
-            sx[i],
-            sy[j],
-            sx[i + 1] - sx[i],
-            sy[j + 1] - sy[j],
-            dx[i],
-            dy[j],
-            dx[i + 1] - dx[i],
-            dy[j + 1] - dy[j],
-          )
-      }
-  }
-  courtButton(x: number, y: number, w: number, h: number, primary = false, enabled = true) {
-    this.c.save()
-    if (!enabled) this.c.globalAlpha *= 0.42
-    if (primary) {
-      const height = h * 1.32
-      this.panel('round', x - w * 0.55, y - height / 2, w * 1.1, height, 105, 105, 0, height / 156)
-    } else {
-      this.panel('board', x - w / 2, y - h / 2, w, h, 96, 96, 96, Math.min(0.34, h / 280))
-    }
-    this.c.restore()
   }
   // arcTo works on mini-game canvases that lack roundRect.
   private iconPath(x: number, y: number, size: number) {
@@ -119,37 +75,27 @@ export class Brush {
     if (s.tier === 'sp') this.text('特', x + 13, y - 12, 10, '#ffe272')
   }
   card(s: Skill, x: number, y: number) {
-    this.img('red-book', x, y, 116, 120)
-    this.text('高级兽决', x - 16, y - 40, 10)
-    this.panel('pill', x + 9, y - 50, 29, 20)
-    this.text(rules.bookCategoryLabels[s.category || ''] || '', x + 23, y - 40, 10)
+    court(this, 'book', x, y, 109, 111)
+    this.text('高级兽诀 · ' + (rules.bookCategoryLabels[s.category || ''] || ''), x + 4, y - 34, 10)
     this.icon(s, x, y - 6, 40)
     this.text(s.name, x - (s.main ? 5 : 0), y + 28, 12, '#fff3ce', 'center', 81)
     if (s.main) this.text('主', x + Math.min(42, s.name.length * 6 + 2), y + 28, 9, '#ffcf65')
   }
   backdrop(height: number) {
-    const c = this.c,
-      h = (390 * 1402) / 1122,
-      y = (height - h) * 0.77
-    c.save()
-    this.img('palace', 195, y + h / 2, 390, h)
-    const mask = c.createLinearGradient(0, y, 0, y + h)
-    for (const stop of [0, 0.23, 0.91, 1])
-      mask.addColorStop(stop, stop === 0 || stop === 1 ? 'transparent' : '#000')
-    c.globalCompositeOperation = 'destination-in'
-    c.fillStyle = mask
-    c.fillRect(0, 0, 390, height)
-    c.globalCompositeOperation = 'destination-over'
-    this.img('palace', 195, height / 2, (height * 1122) / 1402, height)
-    c.restore()
+    const h = Math.max(height, 585) + 55
+    this.img('palace', 195, height - h / 2, h / 1.5, h)
+    this.c.fillStyle = '#1b10462b'
+    this.c.fillRect(0, 0, 390, height)
   }
   board(game: Game) {
     const { run: r, stage: s } = game,
       classic = r.mode === 'classic',
-      red = engine.redCount(r.pet)
-    this.img('back', 40, 137, 36, 35)
-    this.img('settings', 351, 144, 31)
-    this.text((classic ? '经典' : '挑战') + '·第' + s.index + '关', 145, 129, 24, '#ffe098')
+      trial = game.trial,
+      total = trial?.meter.total ?? s.n,
+      red = trial?.meter.value ?? engine.redCount(r.pet)
+    court(this, 'back', 40, 137, 35)
+    court(this, 'gear', 351, 144, 35)
+    script(this, (classic ? '经典' : '挑战') + '·第' + s.index + '关', 145, 129, 24, '#ffe098')
     const opening = s.coreHigh ? s.coreHigh + ' 红 ' + (s.n - s.coreHigh) + ' 蓝起手' : '全蓝起手'
     this.text(
       classic
@@ -160,48 +106,75 @@ export class Brush {
       11,
       '#fff',
     )
-    this.panel('best', 20, 204, 176, 62, 198, 110, 0, 62 / 198)
-    this.panel('current', 195, 206, 176, 59, 198, 110, 0, 62 / 198)
-    for (const x of [85, 260]) {
-      this.text(x === 85 ? '最佳用书' : '本局用书', x, 227, 11, '#fff6d9', 'left')
-      this.text(x === 85 ? (game.best ?? '—') : r.usedBooks, x, 243, 18, '#ffe3a1', 'left')
+    court(this, 'best', 108, 235, 172, 59)
+    court(this, 'current', 283, 235, 172, 59)
+    for (const x of [78, 253]) {
+      this.text(x === 78 ? '最佳用书' : '本局用书', x, 236, 13, '#fff6d9', 'left')
+      this.text(x === 78 ? (game.best ?? '—') : r.usedBooks, x + 76, 236, 18, '#ffe3a1', 'center', 38)
     }
-    this.panel('pill', 27, 280, 335, 32)
-    this.img('bolt', 36, 296, 25, 34)
-    this.text(classic && s.n === 4 ? '四红进度' : '全红进度', 75, 290, 10)
-    this.text(red + '/' + s.n, 339, 297, 13)
-    this.panel('pill', 52, 298, 255, 8)
-    if (red) this.panel('energy', 47, 292, (255 * red) / s.n + 10, 19, 42, 42, 0, 19 / 76)
-    this.img('platform', 68, 486, 139, 120)
-    this.panel('pill', 29, 354, 78, 26)
+    court(this, 'tag', 195, 296, 360, 51)
+    this.text(trial?.meter.label ?? (s.n === 4 ? '四红进度' : '全红进度'), 78, 296, 12)
+    this.text(red + '/' + total, 321, 296, 13)
+    const size = Math.min(17, 185 / total - 2)
+    const pitch = Math.min(size + 7, 185 / total)
+    const c = this.c
+    c.save()
+    const gem = c.createLinearGradient(0, 296 - size / 2, 0, 296 + size / 2)
+    gem.addColorStop(0, '#fff6cf')
+    gem.addColorStop(0.45, '#ffcf6b')
+    gem.addColorStop(1, '#e77a28')
+    c.lineWidth = 1
+    for (let i = 0; i < total; i++) {
+      const x = 201 + (i - (total - 1) / 2) * pitch
+      this.iconPath(x, 296, size)
+      c.fillStyle = i < red ? gem : '#261733'
+      c.strokeStyle = i < red ? '#fff0b3' : '#b48887'
+      c.fill()
+      c.stroke()
+      if (i < red) ornament(this, 'sparkles.png', x, 296, size)
+    }
+    c.restore()
+    court(this, 'pedestal', 68, 491, 132, 102)
+    court(this, 'tag', 68, 498, 119, 48)
+    court(this, 'tag', 68, 367, 88, 32)
     this.text(rules.bookCategoryLabels[r.attackType] + '流', 68, 367, 10)
     this.avatar(game.spirit, 68, 430, 96)
     this.text(names[game.spirit] + ' ›', 68, 490, 12)
     this.text(s.n + ' 技能', 68, 506, 11)
-    this.panel('round', 16, 602, 86, 26, 105, 105, 0, 26 / 156)
+    court(this, 'tag', 59, 615, 92, 33)
     this.text('第 ' + (r.usedBooks + 1) + ' 轮', 59, 615, 10)
-    this.courtButton(328, 615, 94, 26, true)
+    court(this, 'tag', 328, 615, 99, 35)
     this.text('换一批', 328, 615, 11)
     r.cards.forEach((s, i) => this.card(s, 74 + i * 121, 692))
   }
   skillPanel(game: Game) {
     const { run: r, stage: s } = game,
       classic = r.mode === 'classic'
-    this.panel('board', 131, 337, 247, 255, 96, 96, 96, 39 / 96)
-    this.panel('pill', 152, 358, 59, 20)
-    this.img('book', 165, 368, 13, 10)
-    this.text('打书台', 189, 369, 10, '#ffe2a3')
-    this.text(
-      classic ? '4×4 技能格' : '保留特殊 ' + r.pet.filter((s) => s.tier === 'sp').length + '/' + s.specials,
-      330,
-      369,
-      10,
-    )
+    court(this, 'board', 256, 464, 242, 240)
+
+    this.text('打书台', 192, 369, 10, '#ffe2a3')
+    if (classic) this.text('4×4 技能格', 310, 369, 10)
+    else {
+      const v = game.trial!
+      const short: Record<string, string> = {
+        highCount: '红',
+        noBlue: '蓝',
+        hasSkills: '指定',
+        preserveSpecials: '特',
+        preserveInitialCore: '核',
+        maxBooksUsed: '用',
+      }
+      const parts = (v.custom ? v.required : v.required.concat(v.optional)).map((row) =>
+        row.type === 'noBlue' ? '余蓝' + row.actual : short[row.type] + row.actual + '/' + row.target,
+      )
+      if (v.limit) parts.push('余' + (v.limit.target - r.usedBooks) + '本')
+      this.text(parts.join(' · ') + ' ›', 278, 369, 11, '#ffdf92', 'center', 143)
+    }
   }
   slots() {
     for (let i = 0; i < 16; i++) {
       const p = cell(i)
-      this.img('slot', p.x, p.y, 51, 47)
+      court(this, 'slot', p.x, p.y, 46, 45)
     }
   }
   hints(game: Game, t: number) {
@@ -227,12 +200,11 @@ export class Brush {
       c.restore()
     })
   }
-  avatar(role: Spirit, x: number, y: number, size: number, round = true) {
+  avatar(role: Spirit, x: number, y: number, size: number, framed = true, selected = false) {
     const c = this.c
     c.save()
-    if (round) {
-      c.beginPath()
-      c.arc(x, y, size / 2, 0, Math.PI * 2)
+    if (framed) {
+      this.iconPath(x, y, size * 0.96)
       c.clip()
       c.fillStyle = '#2a1943'
       c.fillRect(x - size / 2, y - size / 2, size, size)
@@ -249,5 +221,6 @@ export class Brush {
       size,
     )
     c.restore()
+    if (framed) ornament(this, selected ? 'chosen.png' : 'portrait.png', x, y - size * 0.012, size * 1.28)
   }
 }
