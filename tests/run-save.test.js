@@ -271,3 +271,39 @@ test('run save: rejects corrupt, stale or inconsistent round data', () => {
   assert.equal(RunSave.normalize({ version: 1 }, deps), null);
   assert.equal(RunSave.normalize(base, null), null);
 });
+
+test('挑战存档区分旧局与新目标，非全红成功与失败均可恢复且无手牌', () => {
+  const deps = makeDeps();
+  const snapshot = challengeSnapshot(deps.engine, stageData.challenge[0]);
+  const old = RunSave.serialize(snapshot);
+  assert.equal(RunSave.normalize(old, deps).legacy, true);
+  snapshot.initialCore = snapshot.pet.filter(s => s.tier === 'high').map(s => s.name);
+  snapshot.pet[snapshot.pet.findIndex(s => s.tier === 'low' || s.tier === 'weak')] =
+    deps.engine.makeInstance(snapshot.cards[0].name, 1);
+  Object.assign(snapshot, { usedBooks: 1, cards: [], settled: true });
+  const saved = RunSave.serialize(snapshot);
+  assert.equal(RunSave.normalize(saved, deps).won, true);
+  assert.equal(RunSave.normalize(saved, deps).settled, true);
+  assert.equal(RunSave.normalize({ ...saved, initialCore: [] }, deps), null);
+  const stage = stageData.challenge[3];
+  const failed = challengeSnapshot(deps.engine, stage);
+  failed.initialCore = failed.pet.filter(s => s.tier === 'high').map(s => s.name);
+  failed.usedBooks = stage.maxBooks;
+  failed.cards = [];
+  assert.equal(RunSave.normalize(RunSave.serialize(failed), deps).failed, true);
+});
+
+test('经典模式仍以全红判胜，挑战目标与用书次数不会影响经典续局', () => {
+  const deps = makeDeps();
+  const stage = stageData.classic[0];
+  const { attackType, coreHigh, n } = stage;
+  const pet = deps.engine.createChallengePet(n, { specialCount: 0, coreHigh, attackType });
+  const cards = deps.engine.drawRound(pet, { attackType });
+  const snapshot = { mode: 'classic', stageIndex: 1, attackType, pet, cards, usedBooks: 100 };
+  const run = RunSave.normalize(RunSave.serialize(snapshot), deps);
+  assert.equal(run.won, false);
+  assert.equal(run.failed, false);
+  const red = pet.filter(s => s.tier === 'high').concat(cards.slice(0, n - coreHigh));
+  const end = RunSave.normalize(RunSave.serialize({ ...snapshot, pet: red, cards: [] }), deps);
+  assert.equal(end.won, true);
+});

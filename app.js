@@ -12,6 +12,7 @@
   const CONFLICTS = window.GAME_SKILL_CONFLICTS;
   const STAGE_DATA = window.GAME_STAGE_DATA;
   const STAGE_DATA_ERROR = window.GAME_STAGE_ERROR;
+  const TrialGoals = window.TrialGoals;
   const RUN_SAVE = window.RunSave || null;
   const SFX = window.GameSfx || null;
   const loadingScreen = document.getElementById('loading-screen');
@@ -240,19 +241,14 @@
   }
 
   function victoryFlowCopy(modal) {
-    const isClassic = modal.mode === 'classic';
-    const hasNext = Boolean(STAGE_MAPS[modal.mode] && STAGE_MAPS[modal.mode].get(Number(modal.stageIndex) + 1));
-    const isPerfect = !isClassic && Boolean(modal.perfect);
-    let title = '神兽升级';
-    let sub = isPerfect ? '完美通关' : `${modal.stageN} 技能全红`;
-    if (!hasNext) {
-      title = isClassic ? '经典全通' : (isPerfect ? '完美全通' : '挑战全通');
-      sub = isClassic ? `${CLASSIC_STAGE_COUNT} 关全通` : `${CHALLENGE_STAGE_COUNT} 关全通`;
+    if (modal.mode === 'challenge') {
+      return { kicker: '灵境试炼 · 第 ' + modal.stageIndex + ' 关', title: '挑战成功', sub: '必达条件已完成' };
     }
+    const last = !getStage('classic', modal.stageIndex + 1);
     return {
-      kicker: `${isClassic ? '经典模式' : '挑战模式'} · 第 ${modal.stageIndex} 关`,
-      title,
-      sub,
+      kicker: `经典模式 · 第 ${modal.stageIndex} 关`,
+      title: last ? '经典全通' : '神兽升级',
+      sub: last ? `${CLASSIC_STAGE_COUNT} 关全通` : `${modal.stageN} 技能全红`,
     };
   }
 
@@ -299,7 +295,8 @@
         const perfectBestBooks = Number.isFinite(entry.perfectBestBooks)
           ? entry.perfectBestBooks
           : (perfect ? entry.bestBooks : null);
-        result[index] = { bestBooks: entry.bestBooks, perfect, perfectBestBooks };
+        const stars = Number.isInteger(entry.stars) ? clampInt(entry.stars, 1, 3) : perfect ? 3 : 1;
+        result[index] = { bestBooks: entry.bestBooks, perfect, perfectBestBooks, stars };
       }
     }
     return result;
@@ -342,6 +339,7 @@
           const firstStage = chapter.stages[0];
           const perfect = entry.perfect === true;
           next.challenge.clears[firstStage.index] = {
+            stars: perfect ? 3 : 1,
             bestBooks: entry.bestBooks,
             perfect,
             perfectBestBooks: Number.isFinite(entry.perfectBestBooks)
@@ -411,6 +409,9 @@
         combo: state.combo,
         history: state.history,
         specialNames: state.specialNames,
+        initialCore: state.initialCore,
+        settled: state.settled,
+        legacy: state.legacy,
         savedAt: Date.now(),
       });
       window.localStorage.setItem(RUN_SAVE.KEY, JSON.stringify(payload));
@@ -513,21 +514,6 @@
     if (!state.mode || !state.stage) return null;
     const entry = getStageClear(state.mode, state.stage.index);
     return entry ? entry.bestBooks : null;
-  }
-
-  function getSpecialPreservedNames(pet) {
-    const target = pet || state.pet;
-    return state.specialNames.filter((name) => target.some((entry) => entry.name === name));
-  }
-
-  function getSpecialLostNames(pet) {
-    const target = pet || state.pet;
-    return state.specialNames.filter((name) => !target.some((entry) => entry.name === name));
-  }
-
-  function isSpecialPreserved() {
-    if (state.mode !== 'challenge' || !state.specialNames.length) return false;
-    return getSpecialLostNames().length === 0;
   }
 
   function currentN() {
@@ -665,15 +651,15 @@
       <p><strong>兽决分类与流派</strong>：高级兽决按功能分为<strong>物理</strong>、<strong>法术</strong>、<strong>辅助</strong>三类。每局只启用一种攻击流派（关卡数据默认奇数关物理流、偶数关法术流）；物理书与法术书不会在同一局出现。每轮三张手牌至少两张为本局攻击类型、最多一张辅助兽决；攻击书不足时由辅助书补位。<strong>辅助型别</strong>：辅助再分物理型、法术型、双型；物理局只出物理型 / 双型辅助，法术局只出法术型 / 双型辅助。书卡辅助标签用颜色区分：橙=物理型、蓝=法术型、金=双型。</p>
       <p><strong>主书优先</strong>：物理主书为高级连击 / 高级必杀 / 高级偷袭 / 高级夜战 / 高级吸血；法术主书为高级魔之心 / 高级法术暴击 / 高级法术连击 / 高级法术波动。主书可用时优先进入手牌（书卡名字旁有“主”标记）；主书用尽后才轮到非主书攻击书与辅助书。</p>
       <p><strong>同类型表</strong>：同类型表里的互斥组，组内兽决同时只能出现一本。当前组为<strong>四系群法</strong>：地狱烈火 / 奔雷咒 / 水漫金山 / 泰山压顶；灵宠已有其中一本时其余三本不再出书，同一轮手牌也最多一本。后续可继续增加同类型组。</p>
-      <p>兽决无限、没有失败条件；本局用书越少，成绩越好。</p>
+      <p>经典模式用书不限。挑战中用尽限定次数或无法保留必达技能会失败，最后一本达标仍算成功。</p>
 
       <h3>技能格与模式</h3>
       <p>灵宠技能格固定 <strong>4 列 × 4 行，共 16 格</strong>，最多 16 个技能，所有技能都会显示。高级兽决与特殊技能是红格，低级 / 弱点兽决是蓝格；蓝格只来自开局初始技能，红书不会把红格变蓝。</p>
       <ul>
         <li><strong>经典模式</strong>：${CLASSIC_STAGE_COUNT} 关（技能数 ${CLASSIC_FIRST_N}-${CLASSIC_LAST_N}）；${CLASSIC_OPENING_NOTE ? `${CLASSIC_OPENING_NOTE}，其余关卡全蓝起手` : '每关全蓝起手'}；目标全红；无特殊技能。</li>
         <li><strong>挑战模式</strong>：${CHALLENGE_CHAPTER_COUNT} 大关 · ${CHALLENGE_STAGE_COUNT} 小关；大关技能数从 ${CHALLENGE_FIRST_N} 到 ${CHALLENGE_LAST_N}，每大关内的特殊技能数量线性递增到 ${MAX_SPECIALS} 个。</li>
-        <li><strong>挑战开局</strong>：默认 4 个高级红格（物理流：高级必杀 / 高级连击 / 高级偷袭 / 高级吸血；法术流：高级法术暴击 / 高级法术波动 / 高级魔之心 / 高级法术连击）+ 本关特殊技能（计红）+ 其余蓝格；改到 N 格全红即通关。若 4 红 + 特殊技能会占满全部格子，会自动减少红底，至少保留 1 个蓝格。</li>
-        <li><strong>完美通关</strong>：挑战全红时，本关开局的<strong>全部特殊技能</strong>仍在灵宠身上，才算完美通关。任意特殊技能被红书顶掉后仍可继续并全红通关，但本局不计完美通关。</li>
+        <li><strong>挑战开局</strong>：默认 4 个高级红格（物理流：高级必杀 / 高级连击 / 高级偷袭 / 高级吸血；法术流：高级法术暴击 / 高级法术波动 / 高级魔之心 / 高级法术连击）+ 本关特殊技能 + 其余蓝格。高级技能目标只统计高级兽决，特殊技能单独统计。若 4 红 + 特殊技能会占满全部格子，会自动减少红底，至少保留 1 个蓝格。</li>
+        <li><strong>完美通关</strong>：挑战完成全部必达条件得一星，附加条件按关卡说明计星。三星为完美通关。开局核心被顶掉后重新打入不算保留。</li>
       </ul>
 
       <h3>打书规则（社区参考模型）</h3>
@@ -711,7 +697,9 @@
     const modal = state.modal;
     let panel = '';
 
-    if (modal.type === 'rules') {
+    if (['trialPreview', 'trialDetails', 'trialResult'].includes(modal.type)) {
+      panel = trialPanel(modal);
+    } else if (modal.type === 'rules') {
       panel = `
         <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
           <button type="button" class="icon-btn modal-close" data-action="close-modal" aria-label="关闭玩法说明">${ICONS.close}</button>
@@ -758,66 +746,15 @@
           </div>
         </section>`;
     } else if (modal.type === 'victory') {
-      const isClassic = modal.mode === 'classic';
-      const stage = STAGE_MAPS[modal.mode].get(Number(modal.stageIndex));
-      const nextStage = STAGE_MAPS[modal.mode].get(Number(modal.stageIndex) + 1) || null;
-      const isFinal = !nextStage;
-      const isPerfect = !isClassic && Boolean(modal.perfect);
-      let seal = '全红';
-      let title = '全红达成';
-      let subtitle = '所有技能格全部改红，灵宠成型！';
-      if (isClassic) {
-        if (isFinal) {
-          seal = '全通';
-          title = '经典全通';
-          subtitle = `${CLASSIC_STAGE_COUNT} 关全部通关，经典毕业！`;
-        } else if (stage.n === 4) {
-          seal = '四红';
-          title = '四红达成';
-          subtitle = '4 个技能格全部改红，灵宠成型！';
-        } else {
-          seal = '全红';
-          title = `${stage.n}技能 · 全红达成`;
-          subtitle = `${stage.n} 个技能格全部改红，灵宠成型！`;
-        }
-      } else {
-        if (isPerfect) {
-          seal = '完美';
-          title = isFinal ? `${CHALLENGE_STAGE_COUNT}关 · 完美通关` : '完美改书成功';
-          subtitle = isFinal
-            ? `${CHALLENGE_STAGE_COUNT} 关全部通关，本局特殊技能全部保留，完美通关！`
-            : `${stage.n} 技能格全红，特殊技能全部保留，完美通关！`;
-        } else {
-          seal = '全红';
-          title = isFinal ? `${CHALLENGE_STAGE_COUNT}关 · 大圆满` : '全红改书成功';
-          subtitle = isFinal ? `${CHALLENGE_STAGE_COUNT} 关全部通关，全红毕业！` : `${stage.n} 技能格全部变红，灵宠成型！`;
-        }
-      }
-      const showNext = Boolean(nextStage);
-      const preservedNames = Array.isArray(modal.preservedSpecialNames) ? modal.preservedSpecialNames : [];
-      const lostNames = Array.isArray(modal.lostSpecialNames) ? modal.lostSpecialNames : [];
-      let perfectNote = '';
-      if (isPerfect) {
-        const preservedLabel = formatSpecialNames(preservedNames);
-        const text = modal.specialNames.length > 1
-          ? `完美通关 · ${modal.specialNames.length} 个特殊技能全部保留`
-          : `完美通关 · 特殊技能${preservedLabel}保留成功`;
-        perfectNote = `<p class="victory-note perfect">${text}</p>`;
-      }
-      let lostNote = '';
-      if (!isClassic && !isPerfect) {
-        const lostLabel = formatSpecialNames(lostNames);
-        const text = lostLabel
-          ? `特殊技能${lostLabel}已被顶掉：本局仍可全红通关，但不计完美通关。`
-          : '特殊技能未全部保留：本局仍可全红通关，但不计完美通关。';
-        lostNote = `<p class="victory-note warn">${text}</p>`;
-      }
+      const stage = getStage('classic', modal.stageIndex);
+      const showNext = !!getStage('classic', stage.index + 1);
+      const seal = !showNext ? '全通' : stage.n === 4 ? '四红' : '全红';
+      const title = !showNext ? '经典全通' : stage.n === 4 ? '四红达成' : `${stage.n}技能 · 全红达成`;
+      const subtitle = !showNext ? `${CLASSIC_STAGE_COUNT} 关全部通关，经典毕业！`
+        : `${stage.n} 个技能格全部改红，灵宠成型！`;
       const badges = [];
-      if (modal.firstPerfect) badges.push('<span class="new-record perfect-record">首次完美通关</span>');
       if (modal.newRecord) badges.push('<span class="new-record">新纪录</span>');
-      const ribbonSub = isFinal
-        ? (isClassic ? '经典全通' : (isPerfect ? '完美全通' : '挑战全通'))
-        : (isPerfect ? '完美通关' : `${stage.n} 技能全红`);
+      const ribbonSub = !showNext ? '经典全通' : `${stage.n} 技能全红`;
 
       panel = `
         <section class="modal-panel victory-panel victory-scene" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
@@ -842,8 +779,6 @@
           <div class="victory-content">
             <h2 class="modal-title victory-title" id="modal-title">${title}</h2>
             <p class="victory-subtitle">${subtitle}</p>
-            ${perfectNote}
-            ${lostNote}
             <div class="win-stats">
               <div class="win-stat"><span>本局用书</span><strong>${modal.usedBooks}<small>本</small></strong></div>
               <div class="win-stat"><span>最佳用书</span><strong>${modal.bestBooks}<small>本</small></strong></div>
@@ -984,6 +919,9 @@
     state.combo = 0;
     state.history = [];
     state.specialNames = [];
+    state.initialCore = [];
+    state.settled = false;
+    state.legacy = false;
     state.pendingAnimation = null;
     cancelSortHints();
     clearRunSave();
@@ -992,6 +930,7 @@
 
   function startStage(mode, stageIndex) {
     const stage = getStage(mode, stageIndex);
+    if (mode === 'challenge' && stageIndex > getUnlocked(mode)) return;
     if (!stage) {
       showToast('关卡不存在，请返回主页');
       return;
@@ -1022,6 +961,7 @@
       if (mode === 'challenge' && state.specialNames.length !== stage.specials) {
         throw new Error(`expected ${stage.specials} special skills, got ${state.specialNames.length}`);
       }
+      if (mode === 'challenge') state.initialCore = state.pet.filter(s => s.tier === 'high').map(s => s.name);
       state.cards = engine.drawRound(state.pet, { attackType });
       writeRunSave();
     } catch (err) {
@@ -1071,6 +1011,9 @@
     state.combo = run.combo;
     state.history = run.history;
     state.specialNames = run.specialNames;
+    state.initialCore = run.initialCore;
+    state.legacy = run.legacy;
+    state.settled = run.settled;
     state.busy = false;
     state.modal = null;
     state.pendingAnimation = null;
@@ -1078,6 +1021,10 @@
     const restoredScreen = root.querySelector('.screen');
     if (restoredScreen) restoredScreen.scrollTop = 0;
     document.body.classList.remove('modal-open');
+    if (run.mode === 'challenge' && (run.won || run.failed)) {
+      openModal(settleTrial(TrialGoals.evaluate(stage, state)));
+      return true;
+    }
     if (run.won) {
       // 全红后还没来得及弹出结算就被关闭：直接补结算，避免停留在没有手牌的全红盘面。
       const result = recordVictory();
@@ -1165,21 +1112,37 @@
     });
   }
 
+  function settleTrial(verdict) {
+    const result = { type: 'trialResult', mode: 'challenge', stageIndex: state.stageIndex,
+      dismissible: false, perfect: verdict.stars === 3 };
+    if (!state.settled) {
+      if (verdict.won) recordVictory(verdict);
+      state.settled = true;
+      writeRunSave();
+    }
+    return result;
+  }
+
   function finishResolution(anim) {
     if (!anim || state.pendingAnimation !== anim) return;
     state.pendingAnimation = null;
-    if (anim.win) {
+    const verdict = state.mode === 'challenge' ? TrialGoals.evaluate(state.stage, state) : null;
+    if (verdict?.failed) {
+      state.busy = false;
+      openModal(settleTrial(verdict));
+      return;
+    }
+    if (verdict ? verdict.won : anim.win) {
       // 胜利后先锁住操作并播完整屏流光，流光的 Promise 结束后才弹出升级/胜利界面。
       state.busy = true;
-      const result = recordVictory();
+      const result = verdict ? settleTrial(verdict) : recordVictory();
       playSfx('victory', {
         perfect: result.perfect,
         final: !getStage(result.mode, result.stageIndex + 1),
       });
       const revealVictory = () => {
         if (state.screen !== 'game' || state.mode !== result.mode || state.stageIndex !== result.stageIndex) return;
-        // 进入结算界面后视为本局结束，不再作为未完成的本局恢复。
-        clearRunSave();
+        if (!verdict) clearRunSave();
         state.busy = false;
         openModal(result);
       };
@@ -1194,78 +1157,33 @@
     if (anim.specialLostNow) {
       const lostLabel = formatSpecialNames(anim.lostSpecialNames || []);
       playSfx('specialLost');
-      showToast(`特殊技能${lostLabel || ''}已掉：仍可继续全红通关，但本局无法完美通关`);
+      if (verdict?.custom) showToast('已失去特殊技能' + lostLabel);
+      else showToast(`特殊技能${lostLabel || ''}已掉：仍可继续全红通关，但本局无法完美通关`);
     }
     checkSortHintDue();
   }
 
-  function recordVictory() {
+  function recordVictory(verdict) {
     const used = state.usedBooks;
     const mode = state.mode;
     const stage = state.stage;
 
-    const old = getStageClear(mode, stage.index);
-    const beforeBest = old ? old.bestBooks : null;
-    let afterBest = beforeBest;
-    let newRecord = false;
-    let perfect = false;
-    let firstPerfect = false;
-    let specialNames = [];
-    let preservedSpecialNames = [];
-    let lostSpecialNames = [];
-
-    if (mode === 'classic') {
-      const nextBest = (beforeBest === null || used < beforeBest) ? used : beforeBest;
-      afterBest = nextBest;
-      newRecord = nextBest !== beforeBest;
-      state.progress.classic.clears[stage.index] = { bestBooks: nextBest };
-      state.progress.classic.unlocked = Math.min(
-        CLASSIC_STAGE_COUNT,
-        Math.max(getUnlocked('classic'), stage.index + 1)
-      );
-    } else {
-      specialNames = state.specialNames.slice();
-      preservedSpecialNames = getSpecialPreservedNames();
-      lostSpecialNames = getSpecialLostNames();
-      perfect = RULES.perfectRequiresSpecial !== false
-        ? (specialNames.length > 0 && lostSpecialNames.length === 0)
-        : (lostSpecialNames.length === 0);
-      const oldPerfect = Boolean(old && old.perfect);
-      const oldPerfectBest = old && Number.isFinite(old.perfectBestBooks) ? old.perfectBestBooks : null;
-      const nextBest = (beforeBest === null || used < beforeBest) ? used : beforeBest;
-      newRecord = nextBest !== beforeBest;
-      const nextPerfectBest = perfect
-        ? (oldPerfectBest === null ? used : Math.min(oldPerfectBest, used))
-        : oldPerfectBest;
-      state.progress.challenge.clears[stage.index] = {
-        bestBooks: nextBest,
-        perfect: oldPerfect || perfect,
-        perfectBestBooks: nextPerfectBest,
-      };
-      afterBest = nextBest;
-      firstPerfect = perfect && !oldPerfect;
-      state.progress.challenge.unlocked = Math.min(
-        CHALLENGE_STAGE_COUNT,
-        Math.max(getUnlocked('challenge'), stage.index + 1)
-      );
+    if (mode === 'challenge') {
+      state.progress.challenge = TrialGoals.updateProgress(state.progress.challenge,
+        stage.index, CHALLENGE_STAGE_COUNT, used, verdict);
+      saveProgress();
+      return;
     }
-
+    const old = getStageClear(mode, stage.index);
+    const bestBooks = Math.min(old?.bestBooks ?? Infinity, used);
+    state.progress.classic.clears[stage.index] = { bestBooks };
+    state.progress.classic.unlocked = Math.min(
+      CLASSIC_STAGE_COUNT, Math.max(getUnlocked('classic'), stage.index + 1)
+    );
     saveProgress();
     return {
-      type: 'victory',
-      dismissible: false,
-      mode,
-      stageIndex: stage.index,
-      stageN: stage.n,
-      chapter: stage.chapter || null,
-      usedBooks: used,
-      bestBooks: afterBest,
-      newRecord,
-      perfect,
-      firstPerfect,
-      specialNames,
-      preservedSpecialNames,
-      lostSpecialNames,
+      type: 'victory', dismissible: false, mode, stageIndex: stage.index,
+      stageN: stage.n, usedBooks: used, bestBooks, newRecord: bestBooks !== old?.bestBooks, perfect: false,
     };
   }
 
@@ -1322,7 +1240,11 @@
     }
 
     const n = currentN();
-    const win = engine.redCount(outcome.pet) === n;
+    // Predict the hand to persist before animation. Only finishResolution settles the run.
+    const verdict = state.mode === 'challenge'
+      ? TrialGoals.evaluate(state.stage, { ...state, pet: outcome.pet, usedBooks: oldUsed + 1 }) : null;
+    const win = verdict ? verdict.won : engine.redCount(outcome.pet) === n;
+    const terminal = win || !!verdict?.failed;
     const lost = outcome.result.lost;
     const blueKnocked = outcome.result.redAfter > outcome.result.redBefore
       && Boolean(lost && qualityOf(lost.tier) === 'blue');
@@ -1333,7 +1255,7 @@
       : [];
     const specialLostNow = lostSpecialNames.length > 0;
     let nextCards = [];
-    if (!win) {
+    if (!terminal) {
       try {
         nextCards = engine.drawRound(outcome.pet, { attackType: state.attackType });
       } catch (err) {
@@ -1348,7 +1270,7 @@
     state.combo = nextCombo;
     state.history.push({ ...outcome.result, n });
     if (state.history.length > 60) state.history.shift();
-    state.cards = win ? [] : nextCards;
+    state.cards = nextCards;
     // 先落盘再演出：即使此时关闭页面，重开也能还原到这次打书后的结果。
     writeRunSave();
     state.busy = true;
@@ -1387,6 +1309,7 @@
       root.innerHTML = renderChapters();
     } else if (state.screen === 'stages') {
       root.innerHTML = renderStageList();
+      positionMap();
     } else if (state.screen === 'game') {
       root.innerHTML = renderGame();
       playPetIdle();
@@ -1490,66 +1413,97 @@
         </div>
         <div class="chapter-list">${rows}</div>
         <div class="stage-note">
-          <strong>说明：</strong>每个大关含多个小关；同一大关内技能数相同，特殊技能数量按小关线性递增到 ${MAX_SPECIALS} 个。全红即通关，全部特殊技能保留才算完美通关；掉了仍可继续全红通关。关卡数据可在 config/stages.js 中调整。
+          <strong>说明：</strong>每个大关含多个小关；同一大关内技能数相同，特殊技能数量按小关线性递增到 ${MAX_SPECIALS} 个。点击关卡查看必达与附加条件，重玩保留最佳星级。
         </div>
       </div>`;
   }
 
-  function levelCardHtml(mode, stage) {
-    const clear = getStageClear(mode, stage.index);
-    const perfect = Boolean(mode === 'challenge' && clear && clear.perfect);
-    const locked = stage.index > getUnlocked(mode);
-    const cls = locked ? 'locked' : (clear ? (perfect ? 'cleared perfect' : 'cleared') : 'open');
-    const bestText = clear ? `最佳 ${clear.bestBooks} 本` : '';
-    const stateText = locked ? '未解锁' : (perfect ? '完美通关' : (clear ? '已通关' : '可挑战'));
-    const stateIcon = locked ? ICONS.lock : (perfect ? ICONS.crown : (clear ? ICONS.check : ICONS.spark));
-    const isChallenge = mode === 'challenge';
-    const number = isChallenge ? stage.index : stage.n;
-    const unit = isChallenge ? `特殊×${stage.specials}` : '技能';
-    const aria = locked
-      ? `${isChallenge ? `第 ${stage.index} 关` : `经典 ${stage.n} 技能`}，未解锁，需先通关前一关`
-      : `${isChallenge ? `第 ${stage.index} 关，${stage.n} 技能，${stage.specials} 个特殊技能，` : `经典 ${stage.n} 技能，`}${stateText}${clear ? `，最佳用书 ${clear.bestBooks} 本` : ''}`;
-    return `
-      <button type="button" class="stage-card ${isChallenge ? 'level-card ' : ''}${cls}" data-action="start-stage" data-index="${stage.index}" aria-label="${esc(aria)}">
-        <span class="stage-state">${stateIcon}<span>${stateText}</span></span>
-        <span class="stage-num">${number}</span>
-        <span class="stage-unit">${unit}</span>
-        <span class="stage-best ${clear ? '' : 'empty'}">${clear ? esc(bestText) : '&nbsp;'}</span>
-      </button>`;
+  function trialStars(count) {
+    return `<span class="trial-stars" aria-label="${count} 星">${[1, 2, 3].map(i =>
+      `<i class="${i <= count ? 'lit' : ''}" style="--i:${i}" aria-hidden="true">★</i>`).join('')}</span>`;
   }
 
   function renderStageList() {
-    const chapter = getChapter(state.chapter) || CHALLENGE_CHAPTERS[0];
-    if (chapter && state.chapter !== chapter.index) state.chapter = chapter.index;
-    const total = chapter.stages.length;
-    const cleared = chapter.stages.filter((stage) => getStageClear('challenge', stage.index)).length;
-    const perfect = chapter.stages.filter((stage) => {
-      const clear = getStageClear('challenge', stage.index);
-      return Boolean(clear && clear.perfect);
-    }).length;
-    const cards = chapter.stages.map((stage) => levelCardHtml('challenge', stage)).join('');
-    return `
-      <div class="screen stage-screen challenge-stage-screen">
-        <header class="topbar">
-          <button type="button" class="icon-btn" data-action="stages-back" aria-label="返回大关选择">${ICONS.back}</button>
-          <div class="topbar-title">
-            <h1>第 ${chapter.index} 大关</h1>
-            <p>${chapter.n} 技能 · ${total} 小关 · 特殊 ${chapter.specialMin}→${chapter.specialMax}</p>
-          </div>
-          <div class="topbar-side" aria-hidden="true"></div>
-        </header>
-        <div class="stage-summary">
-          <div>
-            <h2>选择小关</h2>
-            <p>第 ${chapter.firstIndex}-${chapter.lastIndex} 关 · 全红通关，保特殊冲完美</p>
-          </div>
-          <span class="stage-progress">本章通关 ${cleared}/${total}${perfect ? ` · 完美 ${perfect}` : ''}</span>
-        </div>
-        <div class="stage-grid level-grid">${cards}</div>
-        <div class="stage-note">
-          <strong>说明：</strong>本大关每关 ${chapter.n} 技能；全红即通关，全部特殊技能保留才算完美通关。特殊技能可被红书顶掉，掉了仍可继续全红通关。
-        </div>
-      </div>`;
+    const chapter = getChapter(state.chapter);
+    const levels = chapter.stages;
+    const unlocked = getUnlocked('challenge');
+    const points = levels.map((stage, i) => ({
+      x: [31, 52, 75, 64, 34, 23, 45, 74, 65, 39][i % 10],
+      y: 82 + (levels.length - i - 1) * 106,
+    }));
+    const height = points[0].y + 94;
+    let stars = 0;
+    const nodes = levels.map((stage, i) => {
+      const { index } = stage;
+      const clear = getStageClear('challenge', index);
+      const locked = index > unlocked;
+      const status = locked ? 'locked' : clear ? 'done' : 'current';
+      const count = clear?.stars || 0;
+      stars += count;
+      return `<button type="button" data-action="start-stage" data-index="${index}"
+        class="trial-node ${status}" style="left:${points[i].x}%;top:${points[i].y}px"
+        aria-label="第${index}关，${locked ? '未解锁' : clear ? '已通关 ' + count + '星' : '可挑战'}" ${locked ? 'disabled' : ''}>
+        <span class="trial-stone"></span><b>${index}</b>
+        ${locked ? ICONS.lock : trialStars(count)}
+      </button>`;
+    }).join('');
+    const paths = points.slice(1).map(({x,y}, i) => {
+      const prev = points[i];
+      return `<path d="M${prev.x * 4} ${prev.y} C${prev.x * 4} ${y + 40} ${x * 4} ${y + 66} ${x * 4} ${y}"
+        class="${levels[i + 1].index <= unlocked ? 'lit' : ''}"/>`;
+    }).join('');
+    return `<main class="screen trial-map">
+      <header><button data-action="stages-back" aria-label="返回章节"></button>
+        <h1>灵境试炼</h1><span>★ ${stars}/${levels.length * 3}</span>
+        <h2>第 ${chapter.index} 大关 · ${chapter.n} 技能</h2></header>
+      <div class="trial-scroll"><div class="trial-road" style="height:${height}px">
+        <svg viewBox="0 0 400 ${height}" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
+        ${nodes}
+      </div></div>
+    </main>`;
+  }
+
+  function positionMap() {
+    const scroller = root.querySelector('.trial-scroll');
+    const focus = scroller.querySelector('.current') || scroller.querySelector('.trial-node:last-child');
+    scroller.scrollTop = state.mapReturn?.chapter === state.chapter
+      ? state.mapReturn.top : focus.offsetTop - scroller.clientHeight * .45;
+  }
+
+  function trialPanel(modal) {
+    const stage = getStage('challenge', modal.stageIndex);
+    const preview = modal.type === 'trialPreview';
+    const result = modal.type === 'trialResult';
+    const v = preview ? TrialGoals.evaluate(stage) : TrialGoals.evaluate(stage, state);
+    const success = result && v.won;
+    const best = getStageClear('challenge', stage.index);
+    const next = success && getStage('challenge', stage.index + 1);
+    const title = `第 ${stage.index} 关 · ${esc(!preview && state.legacy ? '原规则试炼' : stage.name || stage.n + ' 技能试炼')}`;
+    let order = 0;
+    const row = r => {
+      const max = r.type === 'maxBooksUsed';
+      const text = r.type === 'noBlue' ? (preview ? '无蓝书' : '剩余蓝书') : esc(r.label);
+      const value = preview ? (max ? r.target + ' 本' : ['noBlue','hasSkills'].includes(r.type) ? '' : '≥ ' + r.target)
+        : r.actual + (r.type === 'noBlue' ? ' 个' : ' / ' + r.target);
+      return `<div class="trial-row ${r.type}" style="--i:${order++}"><span>${text}</span><b>${value}</b>
+        ${preview ? '' : `<i class="${r.done ? 'met' : ''}">${r.done ? '✓' : '−'}</i>`}</div>`;
+    };
+    const button = (action, label, primary = false) =>
+      `<button data-action="${action}" ${primary ? 'class="main" data-autofocus' : ''}>${label}</button>`;
+    return `<section class="trial-panel ${result ? (success ? 'success' : 'failure') : ''}" role="dialog" aria-modal="true" aria-labelledby="trial-title">
+      ${result ? '' : '<button class="trial-close" data-action="close-modal" aria-label="关闭">×</button>'}
+      <h2 id="trial-title">${result ? success ? '挑战成功' : '挑战失败' : title}</h2>
+      ${preview ? `<small>历史最佳</small>${trialStars(best?.stars || 0)}` : ''}
+      ${result ? `${success ? trialStars(v.stars) : `<p>${v.reason}</p>`}<h3>${title}</h3>` : ''}
+      <h4>必达条件</h4>${v.required.map(row).join('')}
+      ${v.optional.length ? `<h4>附加条件 · 每项${v.custom ? '一' : '两'}星</h4>${v.optional.map(row).join('')}` : ''}
+      ${v.limit ? `<div class="trial-limit">${row({ ...v.limit, label: '本关用书上限' })}</div>` : ''}
+      ${preview ? '' : `<p>本局用书 ${state.usedBooks} 本${success && best ? `　最高 ${best.stars} 星 · 最少 ${best.bestBooks} 本` : ''}</p>`}
+      <footer>${preview ? button('begin-trial', '开始挑战', true) : !result ? button('close-modal', '继续挑战', true)
+        : success ? button('retry-trial', '重新挑战') + button(next ? 'next-trial' : 'trial-map', next ? '下一关' : '返回地图', true)
+        : button('trial-map', '返回地图') + button('retry-trial', '重新挑战', true)}</footer>
+      ${next ? '<button class="trial-return" data-action="trial-map">返回地图</button>' : ''}
+    </section>`;
   }
 
   function petCellHtml(skill, index) {
@@ -1600,7 +1554,7 @@
     const entries = state.history.slice(-maxShown).reverse();
     if (!entries.length) {
       const goalTip = state.mode === 'challenge'
-        ? '红格全部点亮即达成；本关全部特殊技能保留才算完美通关。'
+        ? '完成全部必达条件即可通关，点击目标查看详情。'
         : '红格全部点亮即达成。';
       return `
         <section class="battle-log" aria-label="本局战报">
@@ -1646,26 +1600,14 @@
       </section>`;
   }
 
-  function specialGoalHtml() {
-    if (state.mode !== 'challenge' || !state.specialNames.length) return '';
-    const preserved = getSpecialPreservedNames();
-    const lost = getSpecialLostNames();
-    const allPreserved = lost.length === 0;
-    const total = state.specialNames.length;
-    const icons = state.specialNames.map((name) => {
-      const skill = SKILLS.get(name);
-      if (!skill) return '';
-      const isLost = lost.includes(name);
-      return atlasIconHtml(skill.icon, `special-goal-icon${isLost ? ' lost' : ''}`);
-    }).join('');
-    const names = state.specialNames.map((name) => `「${name}」`).join('');
-    const label = allPreserved
-      ? (total === 1 ? `完美 · ${state.specialNames[0]}` : `完美 · 保${total}特殊`)
-      : `特殊已掉 ${preserved.length}/${total}`;
-    const title = allPreserved
-      ? `完美通关目标：保留全部特殊技能${names}`
-      : `特殊技能已掉（剩余 ${preserved.length}/${total}）：仍可继续全红通关，但本局不计完美通关。目标：保留${names}`;
-    return `<span class="special-goal${allPreserved ? '' : ' lost'}" title="${esc(title)}">${icons}<span class="special-goal-text">${esc(label)}</span></span>`;
+  function specialGoalHtml(v) {
+    const short = { highCount: '红', preserveSpecials: '特', preserveInitialCore: '核',
+      noBlue: '蓝', hasSkills: '指定', maxBooksUsed: '用' };
+    const parts = v.required.map(r => `${short[r.type]}${r.actual}/${r.target}`);
+    if (!v.custom && v.optional.length) parts.push(`特${v.optional[0].actual}/${v.optional[0].target}`);
+    if (v.limit) parts.push(`余${v.limit.target - state.usedBooks}本`);
+    return `<button class="special-goal trial-chip" data-action="trial-details" aria-label="查看挑战条件">
+      <span>${parts.join('·')}</span> ›</button>`;
   }
 
   function sortHintInsertIndex(card, sortedPet) {
@@ -1792,8 +1734,10 @@
   function renderGame() {
     const pet = engine.sortPet(state.pet);
     const n = pet.length;
-    const red = engine.redCount(pet);
-    const percent = n > 0 ? Math.min(100, (red / n) * 100) : 0;
+    const trial = state.mode === 'challenge' ? TrialGoals.evaluate(state.stage, state) : null;
+    const red = trial ? trial.required.filter(r => r.done).length : engine.redCount(pet);
+    const total = trial ? trial.required.length : n;
+    const percent = total > 0 ? Math.min(100, (red / total) * 100) : 0;
     const isClassic = state.mode === 'classic';
     const stage = state.stage;
     const initialRed = isClassic ? Math.max(0, Number(stage.coreHigh) || 0) : 0;
@@ -1802,13 +1746,13 @@
     const subtitle = isClassic
       ? `${n} 技能 · ${initialRed > 0 ? `${initialRed} 红 ${initialBlue} 蓝起手` : '全蓝起手'}`
       : `第 ${stage.chapter} 大关 · ${n} 技能 · 特殊×${stage.specials}`;
-    const progressLabel = isClassic && n === 4 ? '四红进度' : '全红进度';
+    const progressLabel = trial ? '必达条件' : n === 4 ? '四红进度' : '全红进度';
     const statLeadValue = esc(formatBest(getBestBooksForCurrent()));
     const visible = pet.slice(0, Math.min(n, VISIBLE_SLOTS));
     const pageHint = '4×4 技能格';
     const headChip = isClassic
       ? `<span class="page-hint">${pageHint}</span>`
-      : (specialGoalHtml() || `<span class="page-hint">${pageHint}</span>`);
+      : (specialGoalHtml(trial) || `<span class="page-hint">${pageHint}</span>`);
     const cells = [];
 
     for (let i = 0; i < VISIBLE_SLOTS; i += 1) {
@@ -1831,7 +1775,7 @@
     const attackTypeChip = attackTypeText
       ? `<span class="pet-type type-${state.attackType}" title="本局流派">${esc(attackTypeText)}</span>`
       : '';
-    const roundHint = isClassic ? (n === 4 ? '四红达成' : '全红达成') : '全红改书成功';
+    const roundHint = isClassic ? (n === 4 ? '四红达成' : '全红达成') : '本局结束';
     const roundAction = hasCurrentRound
       ? `<button type="button" class="round-reroll" data-action="reroll-cards" aria-label="换一批兽决"${state.busy ? ' disabled' : ''}>换一批</button>`
       : `<span class="round-hint">${roundHint}</span>`;
@@ -1865,9 +1809,9 @@
         <section class="progress-section">
           <div class="progress-head">
             <span>${progressLabel}</span>
-            <strong>${red}/${n}</strong>
+            <strong>${red}/${total}</strong>
           </div>
-          <div class="progress-track" role="progressbar" aria-label="${progressLabel}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${red}">
+          <div class="progress-track" role="progressbar" aria-label="${progressLabel}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${red}">
             <div class="progress-fill" style="width:${percent.toFixed(2)}%"></div>
           </div>
         </section>
@@ -2605,6 +2549,7 @@
           showToast('先通关前面的大关');
           break;
         }
+        state.mapReturn = null;
         goStageList('challenge', chapter.index);
         break;
       }
@@ -2616,9 +2561,28 @@
           showToast(`先通关第 ${index - 1} 关`);
           break;
         }
-        startStage(mode, index);
+        if (mode === 'classic') startStage(mode, index);
+        else {
+          state.mapReturn = { chapter: state.chapter, top: root.querySelector('.trial-scroll').scrollTop };
+          openModal({ type: 'trialPreview', stageIndex: index, dismissible: true });
+        }
         break;
       }
+      case 'begin-trial':
+        if (state.modal?.type === 'trialPreview') startStage('challenge', state.modal.stageIndex);
+        break;
+      case 'trial-details':
+        openModal({ type: 'trialDetails', stageIndex: state.stageIndex, dismissible: true });
+        break;
+      case 'retry-trial':
+        startStage('challenge', state.stageIndex);
+        break;
+      case 'next-trial':
+        startStage('challenge', state.stageIndex + 1);
+        break;
+      case 'trial-map':
+        exitCurrentGame();
+        break;
       case 'game-back':
         requestLeaveConfirm();
         break;
