@@ -1,3 +1,4 @@
+import { achievements, migrate, recordBook, Ledger } from './achievements'
 declare function require(path: string): any
 export const data = require('../generated/cbg-skills.js')
 export const rules = require('../config/rules.js')
@@ -35,6 +36,7 @@ export type Skill = {
   icon: number
   tier: string
   main?: boolean
+  enteredRound?: number
   description?: string
   category?: string
 }
@@ -71,7 +73,11 @@ export const names = {
   dragon: '应龙',
   rabbit: '玉兔灵姬',
 }
-type Progress = Record<Mode, Record<number, RecordData>> & { sound: boolean; spirit?: Spirit }
+type Progress = Record<Mode, Record<number, RecordData>> & {
+  ledger?: Ledger
+  sound: boolean
+  spirit?: Spirit
+}
 export interface StoragePort {
   read(): string | null
   write(value: string): void
@@ -104,6 +110,7 @@ export class Game {
           this.persist()
         }
         this.settleTrial()
+        migrate(this, stages.challenge)
         return
       }
     } catch (error) {
@@ -203,7 +210,14 @@ export class Game {
       combo: 0,
       history: [],
     }
+    migrate(this, stages.challenge)
     this.persist()
+  }
+  get achievements() {
+    return achievements(this.progress, stages.challenge.length)
+  }
+  get ziling() {
+    return this.achievements.every((a) => a.done)
   }
   reroll() {
     const r = this.run
@@ -236,6 +250,7 @@ export class Game {
     r.usedBooks++
     r.combo = success ? r.combo + 1 : 0
     r.history = [...r.history, { ...result, n: old.length }].slice(-save.HISTORY_LIMIT)
+    recordBook(this, win)
     if (win && !trial) {
       const records = this.progress[r.mode],
         prev = records[r.stageIndex]

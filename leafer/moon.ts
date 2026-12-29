@@ -9,14 +9,14 @@ import { shadePortrait } from './victory'
 const types = ['全部', '攻击型', '法术型', '肉盾型']
 const pets = [
   ...roles.map((role) => ({ name: names[role], type: classes[role] })),
-  { name: '九尾天狐', type: 2 },
+  { name: '紫绫', type: 2 },
   { name: '玄甲龟灵', type: 3 },
   { name: '白泽神兽', type: 3 },
   { name: '朱雀', type: 1 },
 ]
 const gold = '#ffe4a2'
 type Hit = { x: number; y: number; w: number; h: number; action: () => void }
-type Go = (target: 'home' | 'codex' | 'settings' | 'classic' | 'challenge') => void
+type Go = (target: 'album' | 'ziling' | 'home' | 'codex' | 'settings' | 'classic' | 'challenge') => void
 
 export class MoonMenu {
   selected = 0
@@ -244,7 +244,8 @@ export class MoonMenu {
           if (i === 0) {
             this.filter = 0
             this.go('codex')
-          } else notice(label + '暂未开放')
+          } else if (i === 1) this.go('album')
+          else notice(label + '暂未开放')
         })
       })
       const shade = c.createRadialGradient(296, 801 * s, 12, 296, 801 * s, 210)
@@ -313,7 +314,7 @@ export class MoonMenu {
       c.fillRect(100, 114 * s, 1.5, 1067 * s)
       c.fillRect(116, 169 * s, 244, 1.5)
       text('灵宠图鉴', 173, 145 * s, 22 * fs, '#fff0e4', 123)
-      text(roles.length + ' / ' + pets.length, 325, 145 * s, 22 * fs)
+      text(roles.length + Number(game.ziling) + ' / ' + pets.length, 325, 145 * s, 22 * fs)
       types.forEach((type, i) => {
         const y = (163 + i * 94) * s,
           chosen = i === this.filter
@@ -349,7 +350,8 @@ export class MoonMenu {
         const x = 175 + (slot % 2) * 127,
           y = (278 + Math.floor(slot / 2) * 194) * s
         slot++
-        const locked = i >= roles.length,
+        const special = i === roles.length
+        const locked = i >= roles.length && !(special && game.ziling),
           active = i === this.selected
         const h = Math.min(174 * s, 109 + 30 * fs),
           w = 109,
@@ -369,7 +371,8 @@ export class MoonMenu {
         const labelH = 30 * fs
         const imageH = h - labelH
         const mid = top + (h - labelH) / 2
-        if (!locked) b.avatar(roles[i], x, mid, w * 0.92, true, active)
+        if (special) b.img('ziling', x, top + 80, 138, 184)
+        else if (!locked) b.avatar(roles[i], x, mid, w * 0.92, true, active)
         else sprite('cards', a, v, 326, 329, x, mid, Math.min(imageH, 183), imageH)
         if (locked) {
           c.fillStyle = '#21193083'
@@ -392,7 +395,15 @@ export class MoonMenu {
         emblem(entry.type, x - 40, top + 15, 21, locked ? 0.42 : 1)
         text('◇', x, top + 5, 18, '#ffe4bd')
         c.restore()
-        hit(x, y, w + 8, h + 6, () => (locked ? notice(entry.name + '尚未解锁') : this.choose(i)))
+        hit(x, y, w + 8, h + 6, () =>
+          special
+            ? locked
+              ? notice('集齐灵契仙录全部成就后解锁')
+              : this.go('ziling')
+            : locked
+              ? notice(entry.name + '尚未解锁')
+              : this.choose(i),
+        )
       })
       text(pet.name, 668, 151 * s, 46 * fs, gold, 340, true)
       badge(668, 214 * s, 136, 34 * fs, pet.type)

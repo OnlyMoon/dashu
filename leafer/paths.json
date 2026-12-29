@@ -1,4 +1,6 @@
 {
+  "ziling": "assets/moon/ziling.webp",
+  "medals": "assets/moon/medals.webp",
   "objectives": "assets/court/objectives.webp",
   "courtUI": "assets/court/court-ui.webp",
   "controls": "assets/moon/dialog-controls.webp",

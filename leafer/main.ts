@@ -1,3 +1,4 @@
+import { Album, foxDetail } from './album'
 import { enter, phase, glint, motes } from './ui-motion'
 import { court } from './dialogs'
 import { silkButton, panelHeading, menuRow, control, script, ornament } from './dialogs'
@@ -21,6 +22,9 @@ export interface Host extends StoragePort {
   reduced?: boolean
 }
 type Menu =
+  | 'album'
+  | 'ziling'
+  | 'reveal'
   | 'codex'
   | 'spirits'
   | 'home'
@@ -78,6 +82,10 @@ export async function launch(host: Host) {
     lastIdle = 0
   let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : game.trial?.failed ? 'failure' : '',
     info: Skill | undefined
+  const album = new Album()
+  let fromCodex = false
+  const revealPending = () => game.ziling && !game.progress.ledger!.seen
+  if (revealPending()) menu = 'reveal'
   const map = new TrialMap()
   let lastMap = 0
   let homeStart = Date.now(),
@@ -114,7 +122,13 @@ export async function launch(host: Host) {
       } else if (next === 'challenge') {
         open('levels')
         map.enter(game.unlocked('challenge'), height)
-      } else open(next)
+      } else if (next === 'album') {
+        album.filter(0, game.ziling)
+        open(next)
+      } else {
+        if (next === 'ziling') fromCodex = true
+        open(next)
+      }
     },
     () => {
       dirty = true
@@ -182,6 +196,7 @@ export async function launch(host: Host) {
       game.atHome = true
       game.persist()
     }
+    if ((next === 'victory' || next === 'failure') && revealPending()) next = 'reveal'
     if (next === 'victory') victoryStart = Date.now()
     menuStart = Date.now()
     if (next === 'failure') failureAnimating = true
@@ -215,6 +230,38 @@ export async function launch(host: Host) {
     const { run: r, progress } = game
     buttons = []
     if (!menu) return
+    if (menu === 'album') {
+      album.draw(
+        b,
+        game,
+        height,
+        buttons,
+        ageOf(menuStart),
+        () => open('home'),
+        () => {
+          fromCodex = false
+          open('ziling')
+        },
+      )
+      return
+    }
+    if (menu === 'ziling' || menu === 'reveal') {
+      foxDetail(b, ageOf(menuStart), menu === 'reveal')
+      buttons.push({
+        x: 195,
+        y: 422,
+        w: 390,
+        h: height,
+        action: () => {
+          if (menu === 'reveal') {
+            game.progress.ledger!.seen = true
+            game.persist()
+            open(game.atHome ? 'home' : game.won ? 'victory' : game.trial?.failed ? 'failure' : '')
+          } else open(fromCodex ? 'codex' : 'album')
+        },
+      })
+      return
+    }
     if (menu === 'victory') {
       victoryScene(b, game, height, victory, !host.reduced)
       buttons = actions(game).map((btn) => ({
@@ -278,7 +325,7 @@ export async function launch(host: Host) {
       const top = panelHeading(b, title, 315, cancel, buttons)
       control(b, reset ? 'erase.png' : leaving ? 'leave.png' : 'restart.png', 195, top + 124, 74)
       const lines = reset
-        ? ['将删除本机的全部关卡进度和设置。', '清除后无法恢复。']
+        ? ['将删除本机关卡、成就进度和设置。', '清除后无法恢复。']
         : [
             leaving ? '离开后将放弃本局进度。' : '本局灵宠、技能和用书次数将重置。',
             '已保存的通关记录不受影响。',
@@ -455,13 +502,18 @@ export async function launch(host: Host) {
   }
   let dragY: number | undefined
   function scrollMap(delta: number) {
+    if (menu === 'album') {
+      album.pan(delta / scale)
+      paint(overlay, dialog)
+      return
+    }
     if (menu !== 'levels') return
     map.pan(delta / scale, height)
     buttons = []
     dirty = true
   }
   scene.on(PointerEvent.DOWN, (e) => {
-    if (menu === 'levels') dragY = e.y
+    if (menu === 'levels' || (menu === 'album' && e.y / scale > 335)) dragY = e.y
   })
   scene.on(PointerEvent.MOVE, (e) => {
     if (dragY === undefined) return
@@ -496,7 +548,14 @@ export async function launch(host: Host) {
       paint(
         base,
         (b) => {
-          if (moonPage) moon.stage(b, gallery, height, 0, animateHome ? 'sky' : 'both')
+          if (menu === 'album' || menu === 'ziling' || menu === 'reveal') {
+            const bg = menu === 'album' ? 'trialSky' : 'palace'
+            const sky = b.images[bg]
+            const w = Math.max(390, (height * sky.width) / sky.height)
+            b.img(bg, 195, 422, w, (w * sky.height) / sky.width)
+            b.c.fillStyle = menu === 'album' ? '#51266040' : '#28143999'
+            b.c.fillRect(0, -offset, 390, height)
+          } else if (moonPage) moon.stage(b, gallery, height, 0, animateHome ? 'sky' : 'both')
           else if (game.atHome && (menu === 'settings' || menu === 'clear')) {
             moon.stage(b, false, height, 0, 'both')
             moon.draw(b, game, false, height, [])
@@ -504,7 +563,7 @@ export async function launch(host: Host) {
         },
         !moonPage,
       )
-      for (const l of boardLayers) l.node.visible = !game.atHome
+      for (const l of boardLayers) l.node.visible = !game.atHome && menu !== 'reveal'
       if (!game.atHome) paint(panel, (b) => b.skillPanel(game))
       panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
@@ -544,6 +603,17 @@ export async function launch(host: Host) {
       if (menu === 'levels' && !host.reduced && now - lastMap > 50) {
         paint(overlay, dialog)
         lastMap = now
+      }
+      if (menu === 'album' || menu === 'reveal' || menu === 'ziling') {
+        if (
+          !host.reduced &&
+          now - lastMap >= 32 &&
+          (menu !== 'album' || now - Math.max(menuStart, album.changed) < 1030)
+        ) {
+          paint(overlay, dialog)
+          lastMap = now
+        }
+        return
       }
       if (moonPage) return
       if (menu === 'victory') {
@@ -598,6 +668,11 @@ export async function launch(host: Host) {
           return
         }
         hint = now + 300
+        if (!m.win && revealPending()) {
+          move = undefined
+          open('reveal')
+          return
+        }
         if (m.win)
           audio.play('victory', { perfect: game.perfect, final: !stages[game.run.mode][game.run.stageIndex] })
         else if (m.result.lost.tier === 'sp') {

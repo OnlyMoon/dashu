@@ -320,21 +320,117 @@ test('挑战次数耗尽后恢复失败结算，不解锁且可重新开始', ()
 
 test('界面补间在起止帧钳位，减少动效时直接显示最终状态', () => {
   const entry = buildSync({
-    entryPoints: [join(__dirname, 'ui-motion.ts')], bundle: true, platform: 'node', write: false,
+    entryPoints: [join(__dirname, 'ui-motion.ts')],
+    bundle: true,
+    platform: 'node',
+    write: false,
   })
   const target = { exports: {} }
   require('node:vm').runInNewContext(entry.outputFiles[0].text, { module: target })
   const { phase, enter, pop, easeOut } = target.exports
   assert.equal(phase(80, 100, 300), 0)
-  assert.equal(phase(250, 100, 300), .5)
+  assert.equal(phase(250, 100, 300), 0.5)
   assert.equal(phase(408, 100, 300), 1)
-  assert.ok(pop(.7) > 1 && pop(.7) < 1.12)
-  assert.ok(easeOut(.5) > .5)
+  assert.ok(pop(0.7) > 1 && pop(0.7) < 1.12)
+  assert.ok(easeOut(0.5) > 0.5)
   const c = {
-    globalAlpha: .7, x: 0, y: 0, zoom: 1,
-    translate(x,y) { this.x += x * this.zoom; this.y += y * this.zoom },
-    scale(x,y) { assert.equal(x,y); this.zoom *= x },
+    globalAlpha: 0.7,
+    x: 0,
+    y: 0,
+    zoom: 1,
+    translate(x, y) {
+      this.x += x * this.zoom
+      this.y += y * this.zoom
+    },
+    scale(x, y) {
+      assert.equal(x, y)
+      this.zoom *= x
+    },
   }
   enter(c, 195, 691, phase(Infinity, 130, 430))
-  assert.deepEqual([c.x,c.y,c.zoom,c.globalAlpha],[0,0,1,.7])
+  assert.deepEqual([c.x, c.y, c.zoom, c.globalAlpha], [0, 0, 1, 0.7])
+})
+
+test('灵契仙录分三组，换书、重开和恢复不会重复计数', () => {
+  const store = memory()
+  const g = new Game(store)
+  assert.deepEqual(
+    [1, 2, 3].map((i) => g.achievements.filter((a) => a.group === i).length),
+    [8, 8, 8],
+  )
+  assert.equal(g.achievements.filter((a) => a.done).length, 0)
+  g.reroll()
+  assert.equal(g.progress.ledger.books, 0)
+  g.play(0)
+  g.start('classic', 1)
+  g.play(1)
+  g.play(0)
+  const again = new Game(store)
+  assert.equal(again.progress.ledger.books, 3)
+  assert.equal(again.progress.ledger.combo, 2)
+  assert.equal(again.progress.ledger.reds, 1)
+  assert.equal(again.ziling, false)
+})
+
+test('旧进度仅按已知记录补记，重复加载不增加三星次数', () => {
+  const store = memory()
+  const clear = { bestBooks: 6, perfect: true }
+  store.write(
+    JSON.stringify({ home: true, progress: { classic: { 1: clear }, challenge: { 1: clear, 7: clear } } }),
+  )
+  new Game(store)
+  const g = new Game(store)
+  assert.equal(g.progress.ledger.books, 18)
+  assert.equal(g.progress.ledger.triples, 2)
+  assert.equal(g.progress.ledger.reds, 2)
+  assert.deepEqual(g.progress.ledger.feats, [])
+})
+
+test('最后一项自动解锁，刷新保留，不能选择限定图鉴出战', () => {
+  const store = memory()
+  const g = new Game(store)
+  for (const mode of ['challenge', 'classic']) {
+    for (const s of stages[mode]) g.progress[mode][s.index] = { bestBooks: 5, perfect: true, stars: 3 }
+  }
+  g.progress.ledger = {
+    books: 999,
+    combo: 3,
+    triples: 10,
+    kept: 3,
+    reds: 10,
+    feats: ['all', 'last', 'perfect', 'physical', 'spell', 'core'],
+  }
+  assert.equal(g.ziling, false)
+  g.play(0)
+  assert.equal(g.ziling, true)
+  assert.equal(new Game(store).ziling, true)
+  assert.ok(!roles.includes('ziling'))
+})
+
+test('首关保留特殊与核心，非全红三星在刷新结算后只记一次', () => {
+  const store = memory()
+  const g = new Game(store)
+  g.start('challenge', 1)
+  g.run.pet = ['高级必杀', '幸运', '高级偷袭', '高级吸血', '高级连击', '势如破竹', '遗志'].map((name) =>
+    engine.makeInstance(name, 0),
+  )
+  g.run.specialNames = ['势如破竹']
+  g.run.cards = ['高级强力', '高级再生', '高级夜战'].map((name) => engine.makeInstance(name, 0))
+  // Use the same guaranteed blue replacement as the tutorial for this fixture.
+  const stage = g.stage
+  const original = stage.forceBlue
+  try {
+    stage.forceBlue = true
+    assert.equal(g.play(0).win, true)
+    const restored = new Game(store)
+    restored.settleTrial()
+    const ledger = restored.progress.ledger
+    assert.equal(ledger.triples, 1)
+    assert.equal(ledger.reds, 0)
+    assert.equal(ledger.kept, 1)
+    assert.deepEqual(ledger.feats.sort(), ['all', 'core', 'physical'])
+  } finally {
+    if (original === undefined) delete stage.forceBlue
+    else stage.forceBlue = original
+  }
 })
