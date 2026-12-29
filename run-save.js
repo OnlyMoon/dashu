@@ -182,13 +182,16 @@
     const legacy = mode === 'challenge' && raw.goalVersion == null;
     const initialCore = [];
     if (mode === 'challenge' && !legacy) {
-      if (raw.goalVersion !== 1 || !Array.isArray(raw.initialCore)) return null;
+      if (![1, 2].includes(raw.goalVersion) || !Array.isArray(raw.initialCore)) return null;
       const expected = goals.coreNames(stage);
       if (raw.initialCore.length !== expected.length || !expected.every(name => raw.initialCore.includes(name))) return null;
       initialCore.push(...raw.initialCore);
     }
+    // Keep old final results stable. Live v1 hands switch to inclusive red counts.
+    const oldFinal = raw.goalVersion === 1 && raw.cards?.length === 0;
+    const goalVersion = oldFinal ? 1 : 2;
     const verdict = mode === 'challenge'
-      ? goals.evaluate(stage, { pet: sortedPet, specialNames, initialCore, usedBooks, legacy })
+      ? goals.evaluate(stage, { pet: sortedPet, specialNames, initialCore, usedBooks, legacy, goalVersion })
       : { won: engine.redCount(sortedPet) === n, failed: false };
     const { won, failed } = verdict;
 
@@ -199,8 +202,9 @@
     const cardTiers = new Set(
       Array.isArray(rules.cardTiers) && rules.cardTiers.length ? rules.cardTiers : ['high']
     );
+    const migratedWin = mode === 'challenge' && raw.goalVersion === 1 && !oldFinal && won;
     const cards = normalizeCards(raw.cards, {
-      won: won || failed,
+      won: !migratedWin && (won || failed),
       cardCount,
       cardTiers,
       attackType,
@@ -224,7 +228,7 @@
       mode,
       stageIndex: stage.index,
       pet: sortedPet,
-      cards,
+      cards: migratedWin ? [] : cards,
       usedBooks,
       combo,
       history,
@@ -233,6 +237,7 @@
       failed,
       initialCore,
       legacy,
+      goalVersion,
       settled: (won || failed) && raw.settled === true,
       attackType,
     };
@@ -244,7 +249,7 @@
       version: VERSION,
       ...(source.mode === 'challenge' ? {
         settled: source.settled === true,
-        ...(source.legacy || !source.initialCore ? {} : { goalVersion: 1, initialCore: source.initialCore.slice() }),
+        ...(source.legacy || !source.initialCore ? {} : { goalVersion: source.goalVersion ?? 2, initialCore: source.initialCore.slice() }),
       } : {}),
       mode: source.mode,
       stageIndex: source.stageIndex,

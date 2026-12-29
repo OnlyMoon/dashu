@@ -307,3 +307,22 @@ test('经典模式仍以全红判胜，挑战目标与用书次数不会影响�
   const end = RunSave.normalize(RunSave.serialize({ ...snapshot, pet: red, cards: [] }), deps);
   assert.equal(end.won, true);
 });
+
+test('旧局按新红书目标达标时清空手牌，已结束的旧局保留原判定', () => {
+  const deps = makeDeps();
+  for (const finished of [false, true]) {
+    const snapshot = challengeSnapshot(deps.engine, stageData.challenge[finished ? 0 : 1]);
+    snapshot.initialCore = snapshot.pet.filter(s => s.tier === 'high').map(s => s.name);
+    const index = snapshot.pet.findIndex(s => finished ? s.tier === 'sp' : deps.engine.isBlueTier(s.tier));
+    snapshot.pet[index] = deps.engine.makeInstance(snapshot.cards[0].name, 1);
+    snapshot.usedBooks = 1;
+    snapshot.cards = finished ? [] : deps.engine.drawRound(snapshot.pet, { attackType: snapshot.attackType });
+    const saved = RunSave.serialize({ ...snapshot, settled: finished });
+    assert.equal(saved.goalVersion, 2);
+    const restored = RunSave.normalize({ ...saved, goalVersion: 1 }, deps);
+    assert.equal(restored.won, true);
+    assert.equal(restored.settled, finished);
+    assert.deepEqual(restored.cards, []);
+    assert.equal(RunSave.normalize(RunSave.serialize(restored), deps).won, true);
+  }
+});

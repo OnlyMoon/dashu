@@ -412,6 +412,7 @@
         initialCore: state.initialCore,
         settled: state.settled,
         legacy: state.legacy,
+        goalVersion: state.goalVersion,
         savedAt: Date.now(),
       });
       window.localStorage.setItem(RUN_SAVE.KEY, JSON.stringify(payload));
@@ -658,7 +659,7 @@
       <ul>
         <li><strong>经典模式</strong>：${CLASSIC_STAGE_COUNT} 关（技能数 ${CLASSIC_FIRST_N}-${CLASSIC_LAST_N}）；${CLASSIC_OPENING_NOTE ? `${CLASSIC_OPENING_NOTE}，其余关卡全蓝起手` : '每关全蓝起手'}；目标全红；无特殊技能。</li>
         <li><strong>挑战模式</strong>：${CHALLENGE_CHAPTER_COUNT} 大关 · ${CHALLENGE_STAGE_COUNT} 小关；大关技能数从 ${CHALLENGE_FIRST_N} 到 ${CHALLENGE_LAST_N}，每大关内的特殊技能数量线性递增到 ${MAX_SPECIALS} 个。</li>
-        <li><strong>挑战开局</strong>：默认 4 个高级红格（物理流：高级必杀 / 高级连击 / 高级偷袭 / 高级吸血；法术流：高级法术暴击 / 高级法术波动 / 高级魔之心 / 高级法术连击）+ 本关特殊技能 + 其余蓝格。高级技能目标只统计高级兽决，特殊技能单独统计。若 4 红 + 特殊技能会占满全部格子，会自动减少红底，至少保留 1 个蓝格。</li>
+        <li><strong>挑战开局</strong>：默认 4 个高级红格（物理流：高级必杀 / 高级连击 / 高级偷袭 / 高级吸血；法术流：高级法术暴击 / 高级法术波动 / 高级魔之心 / 高级法术连击）+ 本关特殊技能 + 其余蓝格。高级兽诀和特殊技能都计入红书，保留特殊的条件另行判断。若 4 红 + 特殊技能会占满全部格子，会自动减少红底，至少保留 1 个蓝格。</li>
         <li><strong>完美通关</strong>：挑战完成全部必达条件得一星，附加条件按关卡说明计星。三星为完美通关。开局核心被顶掉后重新打入不算保留。</li>
       </ul>
 
@@ -922,6 +923,7 @@
     state.initialCore = [];
     state.settled = false;
     state.legacy = false;
+    state.goalVersion = 2;
     state.pendingAnimation = null;
     cancelSortHints();
     clearRunSave();
@@ -1013,6 +1015,7 @@
     state.specialNames = run.specialNames;
     state.initialCore = run.initialCore;
     state.legacy = run.legacy;
+    state.goalVersion = run.goalVersion;
     state.settled = run.settled;
     state.busy = false;
     state.modal = null;

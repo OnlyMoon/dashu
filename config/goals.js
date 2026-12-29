@@ -3,8 +3,9 @@
   const node = typeof module !== 'undefined' && module.exports;
   const rules = node ? require('./rules') : root.GAME_RULE_CONFIG;
   const skills = (node ? require('../generated/cbg-skills') : root.CBG_GAME_SKILLS).skills;
+  const { RED_TIERS } = node ? require('../engine') : root.RuleEngine;
   const labels = {
-    highCount: '高级技能', noBlue: '清除蓝书', preserveSpecials: '保留特殊',
+    highCount: '红书（含特殊）', noBlue: '清除蓝书', preserveSpecials: '保留特殊',
     preserveInitialCore: '保留开局核心', maxBooksUsed: '用书不超过', hasSkills: '持有',
   };
 
@@ -16,11 +17,14 @@
   function evaluate(stage, run = {}) {
     const { pet = [], specialNames = [], initialCore = [], usedBooks = 0 } = run;
     const custom = !!stage.goals && !run.legacy;
+    // Only previously finished v1 runs retain the original high-only scorecard.
+    const oldScore = run.goalVersion === 1;
     function row(goal) {
       const { type, count, skills: names } = goal;
-      const target = type === 'noBlue' ? 0 : type === 'hasSkills' ? names.length : count;
+      const oldHigh = oldScore && type === 'highCount';
+      const target = oldHigh ? (stage.index === 1 ? 5 : 6) : type === 'noBlue' ? 0 : type === 'hasSkills' ? names.length : count;
       const actual = {
-        highCount: () => pet.filter(s => s.tier === 'high').length,
+        highCount: () => pet.filter(s => oldHigh ? s.tier === 'high' : RED_TIERS.has(s.tier)).length,
         noBlue: () => pet.filter(s => s.tier === 'low' || s.tier === 'weak').length,
         preserveSpecials: () => pet.filter(s => s.tier === 'sp' && specialNames.includes(s.name)).length,
         preserveInitialCore: () => pet.filter(s => s.tier === 'high' && s.enteredRound === 0 && initialCore.includes(s.name)).length,
@@ -28,7 +32,7 @@
         maxBooksUsed: () => usedBooks,
       }[type]();
       const done = type === 'maxBooksUsed' || type === 'noBlue' ? actual <= target : actual >= target;
-      const label = names ? '持有' + names.join('、') : labels[type];
+      const label = oldHigh ? '高级技能' : names ? '持有' + names.join('、') : labels[type];
       return { type, label, actual, target, done };
     }
     const required = (custom ? stage.goals : [{ type: 'noBlue' }]).map(row);
@@ -61,13 +65,15 @@
         case 'hasSkills': return [r.label, r.done ? '已持有' : '未集齐'];
         case 'preserveInitialCore': return ['至少保留 ' + r.target + ' 个开局核心', '现有 ' + r.actual + ' 个'];
         case 'preserveSpecials': return ['至少保留 ' + r.target + ' 个特殊技能', '现有 ' + r.actual + ' 个'];
-        default: return ['至少拥有 ' + r.target + ' 个高级技能', '现有 ' + r.actual + ' 个'];
+        default: return r.label === '高级技能'
+          ? ['至少拥有 ' + r.target + ' 个高级技能', '现有 ' + r.actual + ' 个']
+          : ['至少 ' + r.target + ' 本' + r.label, '现有 ' + r.actual + ' 本'];
       }
     }
     const [label, progress] = detail(required[0]);
     const body = required.length === 1 && !limit ? label : required.map(r => {
       if (r.type === 'hasSkills') return r.label + (r.done ? ' ✓' : '');
-      if (r.type === 'highCount') return '红书 ' + r.actual + '/' + r.target;
+      if (r.type === 'highCount') return (r.label === '高级技能' ? '高级 ' : '红书 ') + r.actual + '/' + r.target;
       if (r.type === 'preserveSpecials') return '特殊 ≥ ' + r.target + (r.done ? ' ✓' : ' ×');
       return detail(r).join(' ');
     }).join(' · ');
@@ -90,7 +96,7 @@
         (stage.maxBooks !== undefined && !valid(stage.maxBooks))) fail('目标或用书上限无效');
     const core = coreNames(stage);
     const wanted = new Set();
-    let high = 0, special = 0, keep = 0, clear = false, cap = stage.maxBooks || Infinity;
+    let red = 0, special = 0, keep = 0, clear = false, cap = stage.maxBooks || Infinity;
     const pool = skills.filter(s => s.tier === 'high' && (s.category === stage.attackType ||
       (s.category === 'support' && (!rules.supportTypeFilter || s.types.includes(stage.attackType)))));
     for (const group of [stage.goals, stage.starGoals || []]) {
@@ -101,7 +107,7 @@
         seen.add(type);
         if (!['hasSkills', 'noBlue'].includes(type) && !valid(count)) fail('目标数量无效');
         switch (type) {
-          case 'highCount': high = Math.max(high, count); break;
+          case 'highCount': red = Math.max(red, count); break;
           case 'preserveSpecials': special = Math.max(special, count); break;
           case 'preserveInitialCore': keep = Math.max(keep, count); break;
           case 'noBlue': clear = true; break;
@@ -122,8 +128,9 @@
       if (group.members.filter(name => wanted.has(name)).length > 1) fail('指定技能互斥');
     }
     const extra = [...wanted].filter(name => !core.includes(name)).length;
-    const minimum = Math.max(high, wanted.size, keep + extra, clear ? stage.n - stage.specials : 0);
-    if (special > stage.specials || keep > core.length || minimum + special > stage.n ||
+    // A retained special fills a red slot, but cannot replace a required high skill.
+    const minimum = Math.max(wanted.size, keep + extra, (clear ? stage.n : red) - stage.specials);
+    if (red > stage.n || special > stage.specials || keep > core.length || minimum + special > stage.n ||
         Math.max(extra, minimum - core.length) > cap) fail('技能容量或用书次数不足');
     const specialNames = Array.from({ length: stage.specials }, (_, i) => String(i));
     const pet = [...core.map(name => ({ name, tier: 'high', enteredRound: 0 })),
