@@ -1,5 +1,5 @@
 import { enter, phase } from './ui-motion'
-import { court } from './dialogs'
+import { court, jewel } from './dialogs'
 import { sprite, script, control, silkButton, silk } from './dialogs'
 import { Brush, clamp } from './draw'
 import { Game, evaluate, GoalRow, stages } from './model'
@@ -235,8 +235,46 @@ export function trialPanel(
 }
 
 export function trialStars(b: Brush, earned: number, t = 1) {
-  b.img('gold_dust', 195, 546, 243, 59)
-  stars(b, 195, 543, earned, 43, t)
+  const c = b.c
+  c.save()
+  for (const side of [-1, 1]) {
+    c.save()
+    c.translate(195, 543)
+    c.scale(side, 1)
+    const line = c.createLinearGradient(88, 0, 155, 0)
+    line.addColorStop(0, '#f7cc89')
+    line.addColorStop(1, '#f7cc8900')
+    c.fillStyle = line
+    c.fillRect(88, 0, 67, 1)
+    c.translate(89, 0)
+    c.rotate(Math.PI / 4)
+    c.fillStyle = '#ffde99'
+    c.fillRect(-2.5, -2.5, 5, 5)
+    c.restore()
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = 195 + (i - 1) * 51,
+      y = i === 1 ? 536 : 543,
+      size = i === 1 ? 55 : 48
+    const progress = i < earned ? phase(t, i * 0.24, 0.44) : 0
+    c.save()
+    c.shadowColor = '#17081d'
+    c.shadowBlur = 5
+    if (progress < 1) jewel(b, 0, x, y, size)
+    if (progress > 0) {
+      enter(c, x, y, progress, -13, 0, 0.5)
+      c.shadowColor = '#ff9d33'
+      c.shadowBlur = 8
+      jewel(b, 1, x, y, size)
+      if (progress < 1) {
+        c.globalCompositeOperation = 'lighter'
+        c.globalAlpha *= Math.sin(Math.PI * progress)
+        b.img('impact_flash', x, y, size * 2.3)
+      }
+    }
+    c.restore()
+  }
+  c.restore()
 }
 
 export function trialScores(b: Brush, game: Game, t: number, drawStars: boolean) {

@@ -159,3 +159,18 @@ export function menuRow(b: Brush, id: Control, label: string, y: number, toggle?
     c.fill()
   }
 }
+
+export function jewel(b: Brush, index: number, x: number, y: number, size: number) {
+  const cell = b.images.medals.width / 4
+  b.c.drawImage(
+    b.images.medals,
+    (index % 4) * cell,
+    Math.floor(index / 4) * cell,
+    cell,
+    cell,
+    x - size / 2,
+    y - size / 2,
+    size,
+    size,
+  )
+}

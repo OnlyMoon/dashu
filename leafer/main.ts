@@ -513,7 +513,11 @@ export async function launch(host: Host) {
     dirty = true
   }
   scene.on(PointerEvent.DOWN, (e) => {
-    if (menu === 'levels' || (menu === 'album' && e.y / scale > 335)) dragY = e.y
+    if (
+      menu === 'levels' ||
+      (menu === 'album' && e.y / scale > (height - album.panelHeight(height)) / 2 + album.listTop)
+    )
+      dragY = e.y
   })
   scene.on(PointerEvent.MOVE, (e) => {
     if (dragY === undefined) return
@@ -548,15 +552,15 @@ export async function launch(host: Host) {
       paint(
         base,
         (b) => {
-          if (menu === 'album' || menu === 'ziling' || menu === 'reveal') {
-            const bg = menu === 'album' ? 'trialSky' : 'palace'
+          if (menu === 'ziling' || menu === 'reveal') {
+            const bg = 'palace'
             const sky = b.images[bg]
             const w = Math.max(390, (height * sky.width) / sky.height)
             b.img(bg, 195, 422, w, (w * sky.height) / sky.width)
-            b.c.fillStyle = menu === 'album' ? '#51266040' : '#28143999'
+            b.c.fillStyle = '#28143999'
             b.c.fillRect(0, -offset, 390, height)
           } else if (moonPage) moon.stage(b, gallery, height, 0, animateHome ? 'sky' : 'both')
-          else if (game.atHome && (menu === 'settings' || menu === 'clear')) {
+          else if (game.atHome && (menu === 'settings' || menu === 'clear' || menu === 'album')) {
             moon.stage(b, false, height, 0, 'both')
             moon.draw(b, game, false, height, [])
           } else if (!game.atHome) b.board(game)

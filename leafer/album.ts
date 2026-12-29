@@ -1,48 +1,36 @@
 import type { Game } from './model'
 import type { Brush } from './draw'
 import { categories } from './achievements'
-import { court, control, script, silk } from './dialogs'
+import { court, control, script, panelHeading, sprite, jewel } from './dialogs'
 import { enter, phase, easeOut, glint, motes } from './ui-motion'
 
 type Hit = { x: number; y: number; w: number; h: number; action: () => void }
-const ink = '#643729',
-  jade = '#276963',
-  gold = '#c69355'
-function plaque(
-  b: Brush,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  fill: string | CanvasGradient,
-  stroke = gold,
-  r = 10,
-) {
-  const c = b.c
-  c.beginPath()
-  c.moveTo(x + r, y)
-  c.arcTo(x + w, y, x + w, y + h, r)
-  c.arcTo(x + w, y + h, x, y + h, r)
-  c.arcTo(x, y + h, x, y, r)
-  c.arcTo(x, y, x + w, y, r)
-  c.closePath()
-  c.fillStyle = fill
-  c.fill()
-  c.strokeStyle = stroke
-  c.lineWidth = 1
-  c.stroke()
-}
-function glaze(b: Brush, y: number, h: number, green = false) {
-  const g = b.c.createLinearGradient(0, y, 0, y + h)
-  const colors = green ? ['#89c6ab', '#318780', '#20575c'] : ['#fffdf4', '#fff1df', '#f1d7bb']
-  colors.forEach((color, i) => g.addColorStop(i / 2, color))
-  return g
-}
+const purple = '#863f85'
 function bar(b: Brush, x: number, y: number, w: number, h: number, f: number) {
-  plaque(b, x, y, w, h, '#d9bfa7', '#cb9c6c', h / 2)
-  const fill = (w - 2) * f
-  if (fill > 0)
-    plaque(b, x + 1, y + 1, fill, h - 2, glaze(b, y, h, true), '#fff5cf', Math.min(fill, h - 2) / 2)
+  const c = b.c
+  c.save()
+  c.lineCap = 'round'
+  c.lineWidth = h + 2
+  c.strokeStyle = '#e0c09e'
+  c.beginPath()
+  c.moveTo(x, y)
+  c.lineTo(x + w, y)
+  c.stroke()
+  c.lineWidth = h
+  c.strokeStyle = '#fff4df'
+  c.stroke()
+  if (f > 0) {
+    const g = c.createLinearGradient(x, 0, x + w, 0)
+    g.addColorStop(0, '#713978')
+    g.addColorStop(0.65, '#b775bf')
+    g.addColorStop(1, '#eda5bc')
+    c.strokeStyle = g
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(x + w * f, y)
+    c.stroke()
+  }
+  c.restore()
 }
 export class Album {
   group = 0
@@ -59,137 +47,129 @@ export class Album {
     this.scroll = 0
     this.changed = Date.now()
   }
+  get listTop() {
+    return 284
+  }
+  panelHeight(h: number) {
+    return Math.min(h - 96, 774)
+  }
   draw(b: Brush, game: Game, h: number, hits: Hit[], age: number, back: () => void, details: () => void) {
     const c = b.c,
-      rows = game.achievements,
-      n = rows.filter((a) => a.done).length,
+      rows = game.achievements
+    const n = rows.filter((a) => a.done).length,
       unlocked = n === rows.length
-    const top = 422 - h / 2
+    const size = this.panelHeight(h)
+    c.fillStyle = '#0b071caf'
+    c.fillRect(0, 422 - h / 2, 390, h)
+    c.save()
+    enter(c, 195, 422, phase(age, 0, 330), 12, 0, 0.97)
+    const top = panelHeading(b, '灵契仙录', size, back, hits)
     const hit = (x: number, y: number, w: number, height: number, action: () => void) =>
       hits.push({ x, y: y + top, w, h: height, action })
-    c.save()
     c.translate(0, top)
     c.save()
-    enter(c, 195, h / 2, phase(age, 0, 370), 16, 0, 0.975)
-    c.translate(0, h / 2 + 36 - 418)
-    silk(b, h - 126)
-    c.restore()
-    court(b, 'back', 35, 45, 41)
-    hit(35, 45, 64, 64, back)
-    court(b, 'tag', 195, 44, 212, 66)
-    script(b, '灵契仙录', 195, 44, 26, '#ffeca9')
-    const t = easeOut(phase(age, 110, 720))
+    enter(c, 195, 140, phase(age, 40, 350), 8)
+    const wash = c.createLinearGradient(47, 0, 343, 0)
+    wash.addColorStop(0, '#b47bb500')
+    wash.addColorStop(0.26, '#b47bb542')
+    wash.addColorStop(0.66, '#e8c3ad44')
+    wash.addColorStop(1, '#e8c3ad00')
+    c.fillStyle = wash
+    c.fillRect(47, 82, 296, 117)
     c.save()
-    enter(c, 195, 171, phase(age, 70, 380))
-    plaque(b, 34, 105, 322, 137, glaze(b, 105, 137), gold, 17)
-    c.clip()
-    b.img('trialSky', 195, 154, 325, 515)
-    const mist = c.createLinearGradient(34, 0, 356, 0)
-    mist.addColorStop(0, '#28123f8c')
-    mist.addColorStop(0.31, '#45326477')
-    mist.addColorStop(0.54, '#fff3e2f5')
-    mist.addColorStop(1, '#ffefd9')
-    c.fillStyle = mist
-    c.fillRect(34, 105, 322, 137)
-    c.restore()
-    c.save()
-    enter(c, 195, 171, phase(age, 70, 380))
     c.beginPath()
-    c.moveTo(34, 67)
-    c.lineTo(355, 67)
-    c.lineTo(355, 241)
-    c.lineTo(51, 241)
-    c.arcTo(34, 241, 34, 224, 17)
-    c.closePath()
+    c.rect(44, 54, 151, 145)
     c.clip()
-    c.globalAlpha *= unlocked ? 1 : 0.78
-    b.img('ziling', 110, 187, 172, 229)
+    c.globalAlpha *= unlocked ? 1 : 0.79
+    b.img('ziling', 118, 160, 140, 187)
+    const fade = c.createLinearGradient(0, 175, 0, 199)
+    fade.addColorStop(0, '#f8efe700')
+    fade.addColorStop(1, '#f8efe7')
+    c.fillStyle = fade
+    c.fillRect(44, 175, 151, 24)
     c.restore()
-    c.save()
-    enter(c, 195, 171, phase(age, 70, 380))
-    if (!unlocked) control(b, 'lock.png', 111, 214, 35)
-    script(b, '九尾灵狐 · 紫绫', 265, 129, 19, ink)
-    script(b, unlocked ? '全成就限定图鉴  ›' : '全成就达成后解锁灵狐', 266, 155, 12, jade)
-    script(b, '已解锁  ' + n + ' / ' + rows.length, 251, 188, 15, ink)
-    script(b, Math.floor((n / rows.length) * 100) + '%', 326, 188, 13, jade)
-    bar(b, 193, 206, 148, 11, (t * n) / rows.length)
-    glint(b, 267, 209, 148, phase(age, 270, 700))
+    if (!unlocked) control(b, 'lock.png', 117, 178, 33)
+    script(b, '九尾灵狐 · 紫绫', 260, 104, 18)
+    script(b, unlocked ? '全成就限定图鉴  ›' : '全成就达成后解锁灵狐', 260, 129, 13, purple)
+    script(b, '已解锁  ' + n + ' / ' + rows.length, 239, 158, 14)
+    script(b, Math.floor((n / rows.length) * 100) + '%', 314, 158, 13, purple)
+    bar(b, 194, 177, 133, 8, (easeOut(phase(age, 100, 680)) * n) / rows.length)
+    glint(b, 260, 177, 136, phase(age, 245, 690))
     c.restore()
-    if (unlocked) hit(195, 171, 322, 139, details)
+    if (unlocked) hit(195, 140, 296, 118, details)
+    const elapsed = age === Infinity ? age : Math.min(age, Date.now() - this.changed)
     categories.forEach((label, i) => {
-      const x = 74 + 81 * i,
+      const x = 87 + 72 * i,
         active = this.group === i
-      plaque(b, x - 38, 256, 76, 32, glaze(b, 256, 32, active), gold, 15)
-      script(b, label, x, 272, 15, active ? '#fff7d6' : ink)
-      hit(x, 272, 80, 40, () => this.filter(i, this.completed))
+      c.save()
+      if (active) enter(c, x, 222, phase(elapsed, 0, 225), 0, 0, 0.88)
+      sprite(b, active ? 'primary.png' : 'secondary.png', x, 225, 71, 80)
+      if (active) b.text(label, x, 222, 14, '#fff1be')
+      else script(b, label, x, 222, 14)
+      c.restore()
+      hit(x, 222, 71, 40, () => this.filter(i, this.completed))
     })
     const category = rows.filter((a) => !this.group || a.group === this.group)
     ;[false, true].forEach((done, i) => {
-      const x = 116 + i * 158,
+      const x = 123 + i * 144,
         active = this.completed === done
-      script(
-        b,
-        (done ? '已达成  ' : '进行中  ') + category.filter((a) => a.done === done).length,
-        x,
-        311,
-        14,
-        active ? jade : '#946954',
-      )
-      if (active) plaque(b, x - 41, 324, 82, 2, jade, jade, 1)
-      hit(x, 311, 155, 38, () => this.filter(this.group, done))
+      const label = (done ? '已达成  ' : '进行中  ') + category.filter((a) => a.done === done).length
+      script(b, active ? '◇  ' + label + '  ◇' : label, x, 261, 14, active ? purple : '#91635a')
+      c.fillStyle = active ? '#a4639d' : '#c18a6f50'
+      c.fillRect(x - 71, 277, 142, active ? 2 : 1)
+      hit(x, 261, 144, 36, () => this.filter(this.group, done))
     })
     const list = category.filter((a) => a.done === this.completed)
-    const height = h - 396
-    this.max = Math.max(0, list.length * 76 - height)
+    const height = size - this.listTop - 44
+    const pitch = height / Math.max(4, Math.round(height / 66))
+    this.max = Math.max(0, list.length * pitch - height)
     this.pan(0)
     c.save()
     c.beginPath()
-    c.rect(31, 335, 328, height)
+    c.rect(43, this.listTop, 304, height)
     c.clip()
-    const elapsed = age === Infinity ? age : Math.min(age, Date.now() - this.changed)
     if (!list.length)
-      script(b, this.completed ? '还没有达成的成就' : '本栏成就已全部达成', 195, 335 + height / 2, 16, jade)
+      script(
+        b,
+        this.completed ? '还没有达成的成就' : '本栏成就已全部达成',
+        195,
+        this.listTop + height / 2,
+        16,
+        purple,
+      )
     list.forEach((a, i) => {
-      const y = 373 + i * 76 - this.scroll
-      if (y < 297 || y > 373 + height) return
+      const y = this.listTop + (i + 0.5) * pitch - this.scroll
+      if (y < this.listTop - pitch / 2 || y > this.listTop + height + pitch / 2) return
       c.save()
       enter(c, 195, y, phase(elapsed, Math.min(i, 6) * 42, 290), 8, 12, 0.99)
-      plaque(b, 35, y - 34, 316, 68, glaze(b, y - 34, 68), '#d6ad84', 12)
-      plaque(b, 38, y - 31, 310, 62, '#fff8ed42', '#fffdf4', 10)
-      const k = a.icon
-      c.drawImage(
-        b.images.medals,
-        [7, 195, 383, 571][k % 4],
-        [8, 196, 384, 572][Math.floor(k / 4)],
-        188,
-        188,
-        44,
-        y - 24,
-        48,
-        48,
-      )
+      c.fillStyle = '#d6917020'
+      c.fillRect(51, y - pitch / 2 + 2, 288, pitch - 4)
+      c.fillStyle = '#c18a6f42'
+      c.fillRect(51, y + pitch / 2 - 3, 288, 1)
+      if (a.icon === 0) b.img('book', 78, y, 40, 38)
+      else jewel(b, [0, 2, 3, 4, 5, 6, 7, 1][a.icon] ?? a.icon, 78, y, 44)
       const multi = a.target > 1 && !a.done
-      c.font = 'bold 16px "Noto Serif CJK SC",serif'
-      c.fillStyle = ink
+      c.font = 'bold 16px "STKaiti","KaiTi","Noto Serif CJK SC",serif'
+      c.fillStyle = '#683940'
       c.textAlign = 'left'
       c.textBaseline = 'middle'
-      c.fillText(a.name, 102, y - (multi ? 17 : 11))
-      c.fillStyle = '#794e39'
-      c.font = '12px sans-serif'
-      c.fillText(a.desc, 102, y + (multi ? 2 : 12), 177)
+      c.fillText(a.name, 105, y - (multi ? 14 : 10))
+      c.fillStyle = '#86534a'
+      c.font = '13px sans-serif'
+      c.fillText(a.desc, 105, y + (multi ? 4 : 11), a.done ? 164 : 185)
       if (a.done) {
-        c.translate(310, y)
-        c.rotate(-0.21)
-        plaque(b, -29, -13, 58, 26, '#eff0d780', '#6e9372', 12)
-        script(b, '已达成', 0, 0, 13, jade)
+        control(b, 'selected.png', 285, y, 25)
+        script(b, '达成', 313, y, 13, purple)
       } else if (multi) {
-        bar(b, 102, y + 15, 159, 7, (easeOut(phase(elapsed, 80, 470)) * a.value) / a.target)
-        script(b, a.value + ' / ' + a.target, 302, y + 16, 12, jade, 71)
-      } else control(b, 'lock.png', 313, y, 28)
+        bar(b, 106, y + 18, 141, 5, (easeOut(phase(elapsed, 80, 470)) * a.value) / a.target)
+        script(b, a.value + ' / ' + a.target, 295, y + 15, 12, purple, 70)
+      } else control(b, 'lock.png', 312, y, 30)
       c.restore()
     })
-    if (this.max)
-      plaque(b, 355, 335 + (this.scroll / this.max) * (height - 42), 2, 42, '#cead83', '#cead83', 1)
+    if (this.max > 1) {
+      c.fillStyle = '#b5829c'
+      c.fillRect(342, this.listTop + (this.scroll / this.max) * (height - 38), 2, 38)
+    }
     c.restore()
     c.restore()
   }
