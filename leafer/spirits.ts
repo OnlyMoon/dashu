@@ -2,6 +2,7 @@ import type { Brush } from './draw'
 import type { Spirit } from './model'
 import atlas from './seated.json'
 
+const hairAndFabricGain = 2.5
 const cycle = 4800
 const tau = 2 * Math.PI
 // Smooth rise and fall, with a brief hold at full closure.
@@ -35,12 +36,12 @@ export function spirit(b: Brush, role: Exclude<Spirit, 'cat'>, elapsed: number) 
   c.scale(390 / 512, 390 / 512)
   // Keep head, shoulders and lap registered to the original illustration.
   draw('body')
-  draw('left', 0, 0.106 * breeze(0))
-  draw('right', 0, -0.105 * breeze(0.58))
-  draw('lock', 0, 0.098 * breeze(0.85))
-  draw('ribbon', 0, -0.11 * breeze(1.2))
-  draw('sleeve', 6.8 * breeze(1.05))
-  draw('hem', 0, 0.088 * breeze(1.8))
+  draw('left', 0, 0.106 * hairAndFabricGain * breeze(0))
+  draw('right', 0, -0.105 * hairAndFabricGain * breeze(0.58))
+  draw('lock', 0, 0.098 * hairAndFabricGain * breeze(0.85))
+  draw('ribbon', 0, -0.11 * hairAndFabricGain * breeze(1.2))
+  draw('sleeve', 6.8 * hairAndFabricGain * breeze(1.05))
+  draw('hem', 0, 0.088 * hairAndFabricGain * breeze(1.8))
   if (role === 'phoenix' || role === 'dragon') {
     // The prop follows the wrist, then rotates around its own grip.
     const [, , , , , , , , x, y] = parts.hand
@@ -64,7 +65,7 @@ export function spirit(b: Brush, role: Exclude<Spirit, 'cat'>, elapsed: number) 
     if (role === 'fox') draw('tailTip', 10 * breeze(0.35))
     else draw('sprig', -8 * breeze(1.3))
   }
-  draw('curl', 7 * breeze(0.45))
+  draw('curl', 7 * hairAndFabricGain * breeze(0.45))
   draw('tassel', 14 * breeze(1.35))
   draw('pendant', 16 * breeze(1.85))
   const accent = { fox: 8, deer: 8.5, phoenix: 5, dragon: 9, rabbit: 12 }[role]
