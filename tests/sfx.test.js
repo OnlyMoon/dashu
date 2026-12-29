@@ -71,6 +71,7 @@ test('合成音效可在精简 Web Audio 上播放、缓存和立即静音', () 
     sound.onended();
   }
   // Reduced-motion playback can place both sounds in the same frame.
+  assert.ok(samples.card.length <= 0.08 * 24000);
   for (const impact of ['insert', 'cover', 'jump']) {
     for (const result of ['redBreak', 'success']) {
       assert.ok(samples[impact].every((v, i) => Math.abs(v + (samples[result][i] ?? 0)) < 1));
@@ -138,4 +139,18 @@ test('浏览器预热所有变体，触摸解锁后按同一音频时钟补偿�
   assert.equal(rendered, api.supported.length + 10);
   api.setEnabled(false);
   assert.ok(sources.every(s => s.stopped));
+});
+
+test('前后推动静音，保留碎裂、覆盖与冲突跳位反馈', () => {
+  const cues = [];
+  const emit = name => cues.push(name);
+  for (const primary of ['front', 'back']) {
+    sfx.land({ primary, lost: { tier: 'low' } }, emit);
+    assert.deepEqual(cues, []);
+    sfx.land({ primary, lost: { tier: 'high' }, cycle: true }, emit);
+    assert.deepEqual(cues.splice(0), ['redBreak']);
+  }
+  sfx.land({ primary: 'cover', lost: { tier: 'high' }, cycle: true }, emit);
+  sfx.land({ primary: 'jump', lost: { tier: 'low' } }, emit);
+  assert.deepEqual(cues, ['cover', 'redBreak', 'cycle', 'jump']);
 });

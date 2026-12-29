@@ -18,7 +18,7 @@
   // Durations in seconds. Include the decay tail in the cached buffer.
   const lengths = {
     click: 0.13,
-    card: 0.23,
+    card: 0.072,
     reroll: 0.33,
     toggleOn: 0.38,
     insert: 0.34,
@@ -107,10 +107,10 @@
         jade(0, 663, 0.135, 0.36);
         silk(0.005, 0.18, 1100, 3900, 0.09);
         break;
-      case 'card': // 揭页、指腹划过纸面
-        silk(0, 0.09, 3500, 1500, 0.33, 0.09);
-        silk(0.032, 0.19, 660, 4100, 0.32, 0.41);
-        ring(0.004, 284, 0.13, 0.16, 0.48);
+      case 'card': // 玉扣轻击：短起音，不叠加翻页拖尾
+        ring(0, 1090, 0.072, 0.27, 0.025, 0.0005);
+        ring(0, 2750, 0.032, 0.15, 0, 0.0003);
+        ring(0, 580, 0.034, 0.18, 0.17, 0.0005);
         break;
       case 'reroll':
         for (let i = 0; i < 3; i++) {
@@ -293,10 +293,19 @@
     return (ms, name, options) => play(name, { ...options, at: start + Math.max(0, ms / 1000 - lead) });
   }
 
+  // 前推、后推只保留碎裂反馈，避免移动时叠加气流声。
+  function land(result, emit = play) {
+    const { primary, lost, cycle } = result;
+    const push = primary === 'front' || primary === 'back';
+    if (primary === 'cover' || primary === 'jump') emit(primary);
+    if (lost?.tier === 'high') emit('redBreak');
+    if (cycle && !push) emit('cycle', { delay: 0.18 });
+  }
+
   function setEnabled(value) {
     enabled = Boolean(value);
     if (!enabled) active.forEach(stop);
   }
 
-  return { play, unlock, warmup, timeline, setEnabled, isEnabled: () => enabled, supported: Object.keys(lengths) };
+  return { play, land, unlock, warmup, timeline, setEnabled, isEnabled: () => enabled, supported: Object.keys(lengths) };
 });

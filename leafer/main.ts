@@ -438,12 +438,6 @@ export async function launch(host: Host) {
       button('知道了', 195, top + h - 57, 174, back, true)
     }
   }
-  function impact(m: Move, play: (name: string, options?: { delay: number }) => void) {
-    const { primary, cycle } = m.result
-    play(primary === 'cover' ? 'cover' : primary === 'jump' ? 'jump' : 'insert')
-    if (m.result.lost.tier === 'high') play('redBreak')
-    if (cycle) play('cycle', { delay: 0.18 })
-  }
   let pressed = ''
   function feedback(name: string) {
     if (pressed !== name) audio.play(name)
@@ -507,7 +501,7 @@ export async function launch(host: Host) {
         landed = hit = !!cue
         finished = false
         if (cue) {
-          impact(move, (name, options) => cue(flight, name, options))
+          audio.land(move.result, (name: string, options?: { delay: number }) => cue(flight, name, options))
           if (move.success) cue(timing(move).hit, 'success', { combo: game.run.combo })
         }
         dirty = true
@@ -715,7 +709,7 @@ export async function launch(host: Host) {
         end = host.reduced ? 180 : clock.end,
         at = host.reduced ? 0 : clock.hit
       if (!landed && age >= (host.reduced ? 0 : flight)) {
-        impact(m, audio.play)
+        audio.land(m.result)
         landed = true
       }
       if (!hit && age >= at) {

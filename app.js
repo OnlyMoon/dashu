@@ -2268,15 +2268,8 @@
     return { ghost, animation };
   }
 
-  // 打书落位音效：插入 / 覆盖 / 冲突跳位分别使用不同音色。
   function playBookLandSfx(anim) {
-    if (!anim || !anim.result) return;
-    const primary = anim.result.primary;
-    if (primary === 'cover') playSfx('cover');
-    else if (primary === 'jump') playSfx('jump');
-    else playSfx('insert');
-    if (anim.result.lost?.tier === 'high') playSfx('redBreak');
-    if (anim.result.cycle) playSfx('cycle', { delay: 0.18 });
+    if (anim?.result) SFX?.land(anim.result, playSfx);
   }
 
   async function runResolutionAnimation(anim) {
