@@ -40,6 +40,7 @@ export class Album {
   max = 0
   pan(d: number) {
     this.scroll = Math.max(0, Math.min(this.max, this.scroll + d))
+    return this.scroll > 0 && this.scroll < this.max
   }
   filter(group: number, completed: boolean) {
     this.group = group

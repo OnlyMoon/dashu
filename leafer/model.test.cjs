@@ -462,3 +462,33 @@ test('经典与挑战胜利页两排按钮间距随屏高调整，末关操作�
     }
   }
 })
+
+test('图鉴与成就惯性随速度衰减，帧率不改变距离，按住和减少动效均可停止', () => {
+  const path = join(__dirname, 'dist', 'inertia.cjs')
+  buildSync({ entryPoints: [join(__dirname, 'inertia.ts')], bundle: true, platform: 'node', outfile: path })
+  const { Inertia } = require(path)
+  const motion = new Inertia()
+  const flick = (step, distance) => {
+    motion.begin(0)
+    motion.sample(distance, 20)
+    motion.release(20)
+    let sum = 0
+    for (let t = 20 + step; t < 1500; t += step) sum += motion.step(t)
+    return sum
+  }
+  assert.ok(Math.abs(flick(8, 20) - flick(33, 20)) < 0.001)
+  assert.ok(flick(16, 30) > flick(16, 10))
+  assert.ok(flick(16, -10) < 0)
+  for (const [time, reduced] of [[20, true], [200, false]]) {
+    motion.begin(0)
+    motion.sample(20, 20)
+    motion.release(time, reduced)
+    assert.equal(motion.step(300), 0)
+  }
+  motion.begin(0)
+  motion.sample(20, 20)
+  motion.release(20)
+  assert.ok(motion.step(40) > motion.step(60))
+  motion.begin(65)
+  assert.equal(motion.step(80), 0)
+})

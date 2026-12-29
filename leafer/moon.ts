@@ -22,8 +22,13 @@ export class MoonMenu {
   selected = 0
   private scroll = 0
   private readonly maxScroll = (pets.length - 5) * 75
+  // The small thumb moves in the opposite direction to a card drag.
+  dragFactor(x: number, bottom: number) {
+    return bottom < 55 && x >= 136 && x <= 254 ? -this.maxScroll / 51 : 1
+  }
   pan(dx: number) {
     this.scroll = Math.max(0, Math.min(this.maxScroll, this.scroll + dx))
+    return this.scroll > 0 && this.scroll < this.maxScroll
   }
   notice = ''
   constructor(

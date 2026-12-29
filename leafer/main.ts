@@ -1,3 +1,4 @@
+import { Inertia } from './inertia'
 import { Album, foxDetail } from './album'
 import { enter, phase, glint, motes } from './ui-motion'
 import { court } from './dialogs'
@@ -86,6 +87,7 @@ export async function launch(host: Host) {
   let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : game.trial?.failed ? 'failure' : '',
     info: Skill | undefined
   const album = new Album()
+  const inertia = new Inertia()
   let fromCodex = false
   const revealPending = () => game.ziling && !game.progress.ledger!.seen
   if (revealPending()) menu = 'reveal'
@@ -194,6 +196,7 @@ export async function launch(host: Host) {
     lastIdle = now || 1
   }
   function open(next: Menu) {
+    inertia.stop()
     if (next === 'home') {
       game.atHome = true
       game.persist()
@@ -523,23 +526,19 @@ export async function launch(host: Host) {
       if (info) openFromBoard('info')
     }
   }
-  let dragX: number | undefined
+  let drag: number | undefined
+  let factor = 1
   let swiped = false
-  function panCodex(delta: number) {
-    moon.pan(delta / scale)
-    paint(overlay, dialog)
-  }
-  let dragY: number | undefined
-  function scrollMap(delta: number) {
-    if (menu === 'album') {
-      album.pan(delta / scale)
+  function scrollList(delta: number) {
+    if (menu === 'levels') {
+      map.pan(delta, height)
+      buttons = []
+      dirty = true
+    } else if (menu === 'album' || menu === 'codex') {
+      const list = menu === 'album' ? album : moon
+      if (!list.pan(delta)) inertia.stop()
       paint(overlay, dialog)
-      return
     }
-    if (menu !== 'levels') return
-    map.pan(delta / scale, height)
-    buttons = []
-    dirty = true
   }
   scene.on(PointerEvent.DOWN, (e) => {
     swiped = false
@@ -559,37 +558,47 @@ export async function launch(host: Host) {
       }
       if (pressed) audio.play(pressed)
     }
-    dragX = menu === 'codex' && e.y / scale >= height - 169 ? e.x : undefined
-    if (
+    inertia.stop()
+    drag = undefined
+    factor = 1
+    if (menu === 'codex' && e.y / scale >= height - 169) {
+      drag = e.x
+      factor = moon.dragFactor((e.x - left) / scale, height - e.y / scale)
+    } else if (
       menu === 'levels' ||
       (menu === 'album' && e.y / scale > (height - album.panelHeight(height)) / 2 + album.listTop)
-    )
-      dragY = e.y
+    ) {
+      drag = e.y
+    }
+    if (drag !== undefined && menu !== 'levels') inertia.begin(Date.now())
   })
   scene.on(PointerEvent.MOVE, (e) => {
-    if (dragX !== undefined && menu === 'codex') {
-      if (!swiped && Math.abs(dragX - e.x) < 5 * scale) return
+    if (drag === undefined) return
+    const pos = menu === 'codex' ? e.x : e.y
+    const distance = (drag - pos) / scale
+    if (menu !== 'levels') {
+      if (!swiped && Math.abs(distance) < 5) return
       swiped = true
-      panCodex(dragX - e.x)
-      dragX = e.x
-      return
+      inertia.sample(distance * factor, Date.now())
     }
-    if (dragY === undefined) return
-    scrollMap(dragY - e.y)
-    dragY = e.y
+    drag = pos
+    scrollList(distance * factor)
   })
   scene.on(PointerEvent.UP, () => {
-    dragX = undefined
-    dragY = undefined
+    drag = undefined
+    inertia.release(Date.now(), host.reduced)
   })
   if (!host.eventer && typeof window !== 'undefined')
-    window.addEventListener('wheel', (e) =>
-      menu === 'codex' ? panCodex(e.deltaX || e.deltaY) : scrollMap(e.deltaY),
-    )
+    window.addEventListener('wheel', (e) => {
+      inertia.stop()
+      scrollList((menu === 'codex' ? e.deltaX || e.deltaY : e.deltaY) / scale)
+    })
   scene.on(PointerEvent.TAP, (e) => !swiped && tap((e.x - left) / scale, e.y / scale - offset))
   function frame() {
     const now = Date.now(),
       age = now - started
+    const drift = inertia.step(now)
+    if (drift) scrollList(drift)
     const moonPage = menu === 'home' || menu === 'codex'
     const animateHome = moonPage && !host.reduced
     const gallery = menu === 'codex'
