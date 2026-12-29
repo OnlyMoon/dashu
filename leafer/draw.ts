@@ -1,3 +1,4 @@
+import { enter, phase } from './ui-motion'
 import { court, script, ornament } from './dialogs'
 import { data, engine, Game, names, roles, Spirit, rules, Skill } from './model'
 
@@ -88,10 +89,7 @@ export class Brush {
   }
   board(game: Game) {
     const { run: r, stage: s } = game,
-      classic = r.mode === 'classic',
-      trial = game.trial,
-      total = trial?.meter.total ?? s.n,
-      red = trial?.meter.value ?? engine.redCount(r.pet)
+      classic = r.mode === 'classic'
     court(this, 'back', 40, 137, 35)
     court(this, 'gear', 351, 144, 35)
     script(this, (classic ? '经典' : '挑战') + '·第' + s.index + '关', 145, 129, 24, '#ffe098')
@@ -105,34 +103,6 @@ export class Brush {
       11,
       '#fff',
     )
-    court(this, 'best', 108, 235, 172, 59)
-    court(this, 'current', 283, 235, 172, 59)
-    for (const x of [78, 253]) {
-      this.text(x === 78 ? '最佳用书' : '本局用书', x, 236, 13, '#fff6d9', 'left')
-      this.text(x === 78 ? (game.best ?? '—') : r.usedBooks, x + 76, 236, 18, '#ffe3a1', 'center', 38)
-    }
-    court(this, 'tag', 195, 296, 360, 51)
-    this.text(trial?.meter.label ?? (s.n === 4 ? '四红进度' : '全红进度'), 78, 296, 12)
-    this.text(red + '/' + total, 321, 296, 13)
-    const size = Math.min(17, 185 / total - 2)
-    const pitch = Math.min(size + 7, 185 / total)
-    const c = this.c
-    c.save()
-    const gem = c.createLinearGradient(0, 296 - size / 2, 0, 296 + size / 2)
-    gem.addColorStop(0, '#fff6cf')
-    gem.addColorStop(0.45, '#ffcf6b')
-    gem.addColorStop(1, '#e77a28')
-    c.lineWidth = 1
-    for (let i = 0; i < total; i++) {
-      const x = 201 + (i - (total - 1) / 2) * pitch
-      this.iconPath(x, 296, size)
-      c.fillStyle = i < red ? gem : '#261733'
-      c.strokeStyle = i < red ? '#fff0b3' : '#b48887'
-      c.fill()
-      c.stroke()
-      if (i < red) ornament(this, 'sparkles.png', x, 296, size)
-    }
-    c.restore()
     court(this, 'pedestal', 68, 491, 132, 102)
     court(this, 'tag', 68, 498, 119, 48)
     court(this, 'tag', 68, 367, 88, 32)
@@ -144,7 +114,70 @@ export class Brush {
     this.text('第 ' + (r.usedBooks + 1) + ' 轮', 59, 615, 10)
     court(this, 'tag', 328, 615, 99, 35)
     this.text('换一批', 328, 615, 11)
-    r.cards.forEach((s, i) => this.card(s, 74 + i * 121, 692))
+  }
+  hand(game: Game, dealAge: number) {
+    game.run.cards.forEach((s, i) => {
+      const x = 74 + i * 121
+      this.c.save()
+      enter(this.c, x, 692, phase(dealAge, i * 46, 245), 15, 0, 0.91)
+      this.card(s, x, 692)
+      this.c.restore()
+    })
+  }
+  counters(game: Game, age: number, previous: number, intro: boolean) {
+    const r = game.run,
+      s = game.stage,
+      trial = game.trial,
+      c = this.c
+    const total = trial?.meter.total ?? s.n,
+      red = trial?.meter.value ?? engine.redCount(r.pet)
+    c.save()
+    if (intro) enter(c, 195, 235, phase(age, 0, 320), -12)
+    court(this, 'best', 108, 235, 172, 59)
+    court(this, 'current', 283, 235, 172, 59)
+    for (const x of [78, 253]) {
+      this.text(x === 78 ? '最佳用书' : '本局用书', x, 236, 13, '#fff6d9', 'left')
+      c.save()
+      if (!intro && x === 253) {
+        const k = 1 + 0.29 * Math.sin(Math.PI * phase(age, 0, 310))
+        c.translate(x + 76, 236)
+        c.scale(k, k)
+        c.translate(-x - 76, -236)
+      }
+      this.text(x === 78 ? (game.best ?? '—') : r.usedBooks, x + 76, 236, 18, '#ffe3a1', 'center', 38)
+      c.restore()
+    }
+    court(this, 'tag', 195, 296, 360, 51)
+    this.text(trial?.meter.label ?? (s.n === 4 ? '四红进度' : '全红进度'), 78, 296, 12)
+    this.text(red + '/' + total, 321, 296, 13)
+    const size = Math.min(17, 185 / total - 2)
+    const pitch = Math.min(size + 7, 185 / total)
+    c.save()
+    const gem = c.createLinearGradient(0, 296 - size / 2, 0, 296 + size / 2)
+    gem.addColorStop(0, '#fff6cf')
+    gem.addColorStop(0.45, '#ffcf6b')
+    gem.addColorStop(1, '#e77a28')
+    c.lineWidth = 1
+    for (let i = 0; i < total; i++) {
+      const x = 201 + (i - (total - 1) / 2) * pitch
+      const changed = i >= Math.min(previous, red) && i < Math.max(previous, red)
+      const pulse = changed ? Math.sin(Math.PI * phase(age, 75, 350)) : 0
+      if (pulse) {
+        c.save()
+        c.globalAlpha *= pulse * 0.85
+        this.img('impact_flash', x, 296, 42, 45)
+        c.restore()
+      }
+      this.iconPath(x, 296, size * (1 + 0.22 * pulse))
+      c.fillStyle = i < red ? gem : '#261733'
+      c.strokeStyle = i < red ? '#fff0b3' : '#b48887'
+      c.fill()
+      c.stroke()
+      if (i < red) ornament(this, 'sparkles.png', x, 296, size)
+    }
+    c.restore()
+
+    c.restore()
   }
   skillPanel(game: Game) {
     const { run: r, stage: s } = game,

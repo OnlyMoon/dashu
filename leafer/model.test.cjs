@@ -317,3 +317,24 @@ test('挑战次数耗尽后恢复失败结算，不解锁且可重新开始', ()
   assert.equal(restored.trial.failed, false)
   assert.equal(restored.run.cards.length, 3)
 })
+
+test('界面补间在起止帧钳位，减少动效时直接显示最终状态', () => {
+  const entry = buildSync({
+    entryPoints: [join(__dirname, 'ui-motion.ts')], bundle: true, platform: 'node', write: false,
+  })
+  const target = { exports: {} }
+  require('node:vm').runInNewContext(entry.outputFiles[0].text, { module: target })
+  const { phase, enter, pop, easeOut } = target.exports
+  assert.equal(phase(80, 100, 300), 0)
+  assert.equal(phase(250, 100, 300), .5)
+  assert.equal(phase(408, 100, 300), 1)
+  assert.ok(pop(.7) > 1 && pop(.7) < 1.12)
+  assert.ok(easeOut(.5) > .5)
+  const c = {
+    globalAlpha: .7, x: 0, y: 0, zoom: 1,
+    translate(x,y) { this.x += x * this.zoom; this.y += y * this.zoom },
+    scale(x,y) { assert.equal(x,y); this.zoom *= x },
+  }
+  enter(c, 195, 691, phase(Infinity, 130, 430))
+  assert.deepEqual([c.x,c.y,c.zoom,c.globalAlpha],[0,0,1,.7])
+})

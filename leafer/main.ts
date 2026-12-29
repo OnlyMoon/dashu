@@ -1,11 +1,12 @@
+import { enter, phase, glint, motes } from './ui-motion'
 import { court } from './dialogs'
 import { silkButton, panelHeading, menuRow, control, script, ornament } from './dialogs'
-import { TrialMap, trialPanel } from './trials'
+import { TrialMap, trialPanel, trialStars } from './trials'
 import { MoonMenu } from './moon'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
-import { roles, classes, names, Game, Mode, Move, Skill, stages, StoragePort } from './model'
+import { roles, classes, names, engine, Game, Mode, Move, Skill, stages, StoragePort } from './model'
 import { Brush, cell } from './draw'
 import { flight, timing, skills, success } from './effects'
 import { actions, victory, victoryScene } from './victory'
@@ -61,10 +62,12 @@ export async function launch(host: Host) {
   }
   const base = layer(),
     petals = layer(230, 95, 106, 100)
+  const counters = layer(0, 183, 390, 146)
+  const hand = layer(10, 628, 370, 136)
   const panel = layer(128, 334, 254, 262)
   const tiles = layer(),
     overlay = layer()
-  const layers = [base, petals, panel, tiles, overlay]
+  const layers = [base, petals, counters, hand, panel, tiles, overlay]
   let scale = 1,
     height = 844,
     offset = 0,
@@ -77,7 +80,19 @@ export async function launch(host: Host) {
     info: Skill | undefined
   const map = new TrialMap()
   let lastMap = 0
-  const homeStart = Date.now()
+  let homeStart = Date.now(),
+    changeStart = homeStart,
+    menuStart = homeStart
+  let dealStart = homeStart,
+    counterStart = homeStart,
+    intro = true,
+    previousMeter = 0
+  let homeAnimating = true,
+    handAnimating = true,
+    counterAnimating = true,
+    failureAnimating = true
+  const ageOf = (start: number) => (host.reduced ? Infinity : Date.now() - start)
+  const boardLayers = [petals, counters, hand, panel, tiles]
   let lastHomeFrame = -Infinity
   let victoryStart = 0,
     lastVictoryFrame = -Infinity
@@ -168,6 +183,12 @@ export async function launch(host: Host) {
       game.persist()
     }
     if (next === 'victory') victoryStart = Date.now()
+    menuStart = Date.now()
+    if (next === 'failure') failureAnimating = true
+    if (next === 'home') {
+      homeStart = changeStart = menuStart
+      homeAnimating = true
+    }
     const previous = menu
     menu = next
     if ([previous, next].some((m) => m === 'home' || m === 'codex')) resize()
@@ -182,6 +203,9 @@ export async function launch(host: Host) {
   function start(m: Mode, n: number) {
     warningUntil = 0
     game.start(m, n)
+    dealStart = counterStart = Date.now()
+    previousMeter = 0
+    intro = handAnimating = counterAnimating = true
     lastIdle = 0
     move = undefined
     hint = Date.now() + 300
@@ -205,7 +229,7 @@ export async function launch(host: Host) {
       return
     }
     if (menu === 'home' || menu === 'codex') {
-      moon.draw(b, game, menu === 'codex', height, buttons)
+      moon.draw(b, game, menu === 'codex', height, buttons, ageOf(homeStart), ageOf(changeStart))
       return
     }
     if (menu === 'levels' || menu === 'preview') {
@@ -228,6 +252,7 @@ export async function launch(host: Host) {
     b.c.fillRect(0, -offset, 390, height)
     if (menu === 'preview' || menu === 'details' || menu === 'failure') {
       const index = menu === 'preview' ? map.selected : r.stageIndex
+      if (menu === 'failure') enter(b.c, 195, 422, phase(ageOf(menuStart), 0, 290), 10, 0, 1)
       trialPanel(
         b,
         game,
@@ -371,7 +396,12 @@ export async function launch(host: Host) {
       const btn = buttons.find((b) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2)
       if (btn) {
         audio.play('click')
+        const selected = moon.selected
         btn.action()
+        if (menu === 'home' && moon.selected !== selected) {
+          changeStart = Date.now()
+          homeAnimating = true
+        }
         dirty = true
         buttons = []
       }
@@ -389,11 +419,17 @@ export async function launch(host: Host) {
     if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
       const i = Math.floor((x - 16) / 121)
       if ((x - 16) % 121 > 116) return
+      const before = game.trial?.meter.value ?? engine.redCount(game.run.pet)
       move = game.play(i)
       if (move) {
         warningUntil = 0
         audio.play('card')
         started = Date.now()
+        previousMeter = before
+        intro = false
+        dealStart = -Infinity
+        counterStart = started
+        counterAnimating = true
         landed = hit = finished = false
         dirty = true
         hint = Infinity
@@ -403,6 +439,8 @@ export async function launch(host: Host) {
     if (y > 596 && y < 630 && x > 277 && x < 378) {
       audio.play('reroll')
       game.reroll()
+      dealStart = Date.now()
+      handAnimating = true
       hint = Date.now() + 300
       dirty = true
     } else if (y > 105 && y < 176 && x < 68) openFromBoard('leave')
@@ -439,6 +477,18 @@ export async function launch(host: Host) {
     const moonPage = menu === 'home' || menu === 'codex'
     const animateHome = menu === 'home' && !host.reduced
     const gallery = menu === 'codex'
+    if (!game.atHome && menu !== 'victory') {
+      if (dirty || handAnimating) {
+        const elapsed = menu ? Infinity : ageOf(dealStart)
+        paint(hand, (b) => b.hand(game, elapsed))
+        handAnimating = elapsed < 340
+      }
+      if (dirty || counterAnimating) {
+        const elapsed = menu ? Infinity : ageOf(counterStart)
+        paint(counters, (b) => b.counters(game, elapsed, previousMeter, intro))
+        counterAnimating = elapsed < 430
+      }
+    }
     if (dirty) {
       paint(
         base,
@@ -451,7 +501,7 @@ export async function launch(host: Host) {
         },
         !moonPage,
       )
-      for (const l of [petals, panel, tiles]) l.node.visible = !game.atHome
+      for (const l of boardLayers) l.node.visible = !game.atHome
       if (!game.atHome) paint(panel, (b) => b.skillPanel(game))
       panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
@@ -463,7 +513,11 @@ export async function launch(host: Host) {
       if (menu === 'victory') {
         // Cache the illustration, scores and buttons beneath the moving parts.
         paint(base, dialog)
-        for (const l of [petals, panel, overlay]) l.node.visible = false
+        for (const l of boardLayers) l.node.visible = false
+        // The moving skirt extends into the star row. Cache that row above the portrait.
+        const trial = game.trial
+        overlay.node.visible = !!trial && !host.reduced
+        if (trial && !host.reduced) paint(overlay, (b) => trialStars(b, trial.stars))
         tiles.node.visible = !host.reduced
         if (!victoryStart) victoryStart = now
         lastVictoryFrame = -Infinity
@@ -473,8 +527,16 @@ export async function launch(host: Host) {
     }
     if (menu) {
       if (animateHome && now - lastHomeFrame >= 32) {
-        paint(tiles, (b) => moon.stage(b, false, height, now - homeStart, 'pet'))
+        paint(tiles, (b) => moon.stage(b, false, height, now - homeStart, 'pet', now - changeStart))
+        if (homeAnimating) {
+          paint(overlay, dialog)
+          homeAnimating = now - homeStart < 1040 || now - changeStart < 375
+        }
         lastHomeFrame = now
+      }
+      if (menu === 'failure' && failureAnimating && !host.reduced) {
+        paint(overlay, dialog)
+        failureAnimating = now - menuStart < 290
       }
       if (menu === 'levels' && !host.reduced && now - lastMap > 50) {
         paint(overlay, dialog)
@@ -483,7 +545,13 @@ export async function launch(host: Host) {
       if (moonPage) return
       if (menu === 'victory') {
         if (!host.reduced && now - lastVictoryFrame >= 32) {
-          paint(tiles, (b) => victoryIdle(b, now - victoryStart, game.spirit))
+          paint(tiles, (b) => {
+            const elapsed = now - victoryStart
+            victoryIdle(b, elapsed, game.spirit)
+            motes(b, elapsed, 155, 369)
+            const primary = actions(game)[0]
+            glint(b, primary.x, primary.y - 20, primary.w * 0.82, phase(elapsed % 4300, 350, 950))
+          })
           lastVictoryFrame = now
         }
         return

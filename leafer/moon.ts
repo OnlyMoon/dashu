@@ -1,3 +1,4 @@
+import { enter, phase, motes, glint } from './ui-motion'
 import { court } from './dialogs'
 import type { Brush } from './draw'
 import { Game, stages, names, classes, roles } from './model'
@@ -30,7 +31,14 @@ export class MoonMenu {
     this.notice = ''
     this.refresh()
   }
-  stage(b: Brush, gallery: boolean, height: number, elapsed = 0, layer: 'sky' | 'pet' | 'both' = 'both') {
+  stage(
+    b: Brush,
+    gallery: boolean,
+    height: number,
+    elapsed = 0,
+    layer: 'sky' | 'pet' | 'both' = 'both',
+    changeAge = Infinity,
+  ) {
     const ms = gallery ? 0 : elapsed % 4800
     const c = b.c
     const role = roles[this.selected]
@@ -60,6 +68,10 @@ export class MoonMenu {
     c.beginPath()
     c.rect(left, 0, width, height)
     c.clip()
+    if (layer === 'pet') {
+      motes(b, elapsed, 42, height * 0.64)
+      enter(c, 195, ground, phase(changeAge, 0, 360), 10, 16, 0.985)
+    }
     c.translate(left + width / 2, ground)
     c.scale(zoom, zoom)
     c.translate(-195, -483)
@@ -76,7 +88,15 @@ export class MoonMenu {
     } else spirit(b, role, ms)
     c.restore()
   }
-  draw(b: Brush, game: Game, gallery: boolean, height: number, buttons: Hit[]) {
+  draw(
+    b: Brush,
+    game: Game,
+    gallery: boolean,
+    height: number,
+    buttons: Hit[],
+    age = Infinity,
+    changeAge = Infinity,
+  ) {
     const c = b.c
     const unit = 390 / (gallery ? 960 : 592),
       H = height / unit,
@@ -211,12 +231,15 @@ export class MoonMenu {
       ;['图鉴', '成就', '仙途', '任务'].forEach((label, i) => {
         const x = i < 2 ? 63 : 535,
           y = (252 + (i % 2) * 106) * s
+        c.save()
+        enter(c, x, y, phase(age, 65 + (i % 2) * 75, 380), 0, i < 2 ? -32 : 32, 0.82)
         sprite('ornaments', 39 + 295 * i, 642, 290, 295, x, y, 79, 92)
         text(label, x, y + 27, 18, gold)
         if (i !== 1) {
           dot(x + 30, y - 35, 8, gold)
           dot(x + 30, y - 35, 7, '#ef5344')
         }
+        c.restore()
         hit(x, y, 89, 96, () => {
           if (i === 0) {
             this.filter = 0
@@ -229,6 +252,8 @@ export class MoonMenu {
       shade.addColorStop(1, '#190e2a00')
       c.fillStyle = shade
       c.fillRect(0, 585 * s, 592, 438 * s)
+      c.save()
+      enter(c, 296, 790 * s, phase(changeAge, 50, 320), 17)
       text(pet.name, 292, 777 * s, 38, gold, 170, true)
       c.save()
       c.translate(390, 777 * s)
@@ -243,6 +268,7 @@ export class MoonMenu {
         dot(x, y, 3.3, gold)
       c.restore()
       badge(295, 821 * s, 126, 28, pet.type)
+      c.restore()
       for (const sign of [-1, 1]) {
         const x = 289 + sign * 171
         arrow(x, 789 * s, sign)
@@ -255,6 +281,8 @@ export class MoonMenu {
       })
       ;(['classic', 'challenge'] as const).forEach((mode, i) => {
         const y = (983 + 132 * i) * s
+        c.save()
+        enter(c, 296, y, phase(age, 130 + 95 * i, 430), 32 * s, 0, 0.91)
         sprite('ornaments', 10, i ? 350 : 34, 1234, i ? 289 : 315, 296, y, 512 - 9 * i, (i ? 125 : 135) * s)
         text(i ? '挑战模式' : '经典模式', 264, y - 15 * s, 42, '#fff0c4', 230, true)
         const classicDone =
@@ -266,6 +294,8 @@ export class MoonMenu {
             ? '已通关 ' + stages.classic.length + ' 关 · 点击重玩'
             : '第 ' + game.unlocked(mode) + ' 关 · 共 ' + stages.classic.length + ' 关'
         text(sub, 263, y + 29 * s, 20, '#fff2d7', 252)
+        glint(b, 296, y - 48 * s, 392, phase(age, 430 + i * 140, 460))
+        c.restore()
         hit(296, y, 486, 118 * s, () => this.go(mode))
       })
     } else {

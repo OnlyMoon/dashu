@@ -1312,7 +1312,18 @@
       root.innerHTML = renderStageList();
       positionMap();
     } else if (state.screen === 'game') {
+      const oldProgress = Number(oldScreen?.querySelector('.progress-track')?.getAttribute('aria-valuenow'));
       root.innerHTML = renderGame();
+      const board = root.querySelector('.game-screen');
+      if (!keepGameScroll || !state.pendingAnimation) board.classList.add('deal-in');
+      if (keepGameScroll && state.pendingAnimation) {
+        board.classList.add('book-used');
+        const track = board.querySelector('.progress-track');
+        const value = Number(track.getAttribute('aria-valuenow'));
+        for (let i = Math.min(oldProgress, value); i < Math.max(oldProgress, value); i++) {
+          track.children[i]?.classList.add('changed');
+        }
+      }
       playPetIdle();
       layoutSortHints();
       beginSortHintClock();

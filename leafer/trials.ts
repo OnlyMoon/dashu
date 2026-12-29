@@ -1,3 +1,4 @@
+import { enter, phase } from './ui-motion'
 import { court } from './dialogs'
 import { sprite, script, control, silkButton, silk } from './dialogs'
 import { Brush, clamp } from './draw'
@@ -14,7 +15,18 @@ function stars(b: Brush, x: number, y: number, n: number, size: number, t = 1) {
     if (!lit) b.c.globalAlpha *= 0.19
     b.c.shadowColor = '#7a3616'
     b.c.shadowBlur = lit ? 4 : 1
-    sprite(b, 'star.png', x + (i - 1) * size, y + (i === 1 ? 0 : 3), size * 1.14)
+    const sx = x + (i - 1) * size,
+      sy = y + (i === 1 ? 0 : 3)
+    if (lit && t < 1) {
+      const u = phase(t, i * 0.24, 0.44)
+      enter(b.c, sx, sy, u, -13, 0, 0.5)
+      b.c.save()
+      b.c.globalCompositeOperation = 'lighter'
+      b.c.globalAlpha *= Math.sin(Math.PI * u)
+      b.img('impact_flash', sx, sy, size * 2.3)
+      b.c.restore()
+    }
+    sprite(b, 'star.png', sx, sy, size * 1.14)
     b.c.restore()
   }
 }
@@ -222,11 +234,15 @@ export function trialPanel(
   } else button(preview ? '开始挑战' : '继续挑战', 195, top + h - 60, 218, preview ? start : close, true)
 }
 
-export function trialScores(b: Brush, game: Game, t: number) {
+export function trialStars(b: Brush, earned: number, t = 1) {
+  b.img('gold_dust', 195, 546, 243, 59)
+  stars(b, 195, 543, earned, 43, t)
+}
+
+export function trialScores(b: Brush, game: Game, t: number, drawStars: boolean) {
   const v = game.trial!,
     best = game.progress.challenge[game.run.stageIndex]
-  b.img('gold_dust', 195, 546, 243, 59)
-  stars(b, 195, 543, v.stars, 43, t)
+  if (drawStars) trialStars(b, v.stars, t)
   const rows = [...v.required, ...v.optional]
   if (v.limit) rows.push({ ...v.limit, label: '本关上限' })
   rows.forEach((r, i) => {
@@ -243,8 +259,10 @@ export function trialScores(b: Brush, game: Game, t: number) {
       91,
     )
     b.text(r.actual + '/' + r.target, x + 102, y, 12)
-    if (clamp(t * 2 - i * 0.22) > 0)
-      b.text(r.done ? '✓' : '−', x + 137, y, 15, r.done ? '#baf5a0' : '#ffb698')
+    b.c.save()
+    enter(b.c, x + 137, y, phase(t, 0.09 * i, 0.38), 0, 0, 0.35)
+    b.text(r.done ? '✓' : '−', x + 137, y, 15, r.done ? '#baf5a0' : '#ffb698')
+    b.c.restore()
   })
   b.text(
     '本局 ' +

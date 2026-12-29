@@ -1,3 +1,4 @@
+import { enter, phase } from './ui-motion'
 import { silkButton } from './dialogs'
 import { trialScores } from './trials'
 import { spirit } from './spirits'
@@ -71,13 +72,13 @@ function headline(b: Brush, game: Game, t: number) {
   c.restore()
 }
 
-function results(b: Brush, game: Game, t: number) {
+function results(b: Brush, game: Game, t: number, animated: boolean) {
   const { run: r } = game
   const c = b.c
   c.save()
   c.globalAlpha = clamp(t * 2)
   c.translate(0, 24 * (1 - ease(t)))
-  if (r.mode === 'challenge') trialScores(b, game, t)
+  if (r.mode === 'challenge') trialScores(b, game, t, !animated)
   else {
     const stats = [
       ['本局用书', r.usedBooks],
@@ -98,14 +99,20 @@ function results(b: Brush, game: Game, t: number) {
         c.fillStyle = '#8e674d'
         c.fillRect(x - 56, 564, 1, 36)
       }
+      c.save()
+      enter(c, x, 584, phase(t, i * 0.14, 0.59), 10, 0, 0.75)
       b.text(label, x, 565, 12, '#f1d9ce')
       b.text(value, x, 593, 24, i ? '#fff1c4' : '#ffcb5e')
+      c.restore()
     })
   }
-  c.globalAlpha = clamp((t - 0.3) / 0.7)
+  c.globalAlpha = 1
   for (const { label, x, y, w, h } of actions(game)) {
     const primary = y === 664 || y === 691
+    c.save()
+    enter(c, x, y, phase(t, primary ? 0.22 : 0.43, 0.56), 14, 0, 0.86)
     silkButton(b, label, x, y, w, primary)
+    c.restore()
   }
   c.restore()
 }
@@ -218,5 +225,5 @@ export function victoryScene(b: Brush, game: Game, height: number, age = victory
     c.restore()
   }
   if (age >= 1340) headline(b, game, (age - 1340) / 400)
-  if (age >= 1780) results(b, game, (age - 1780) / (victory - 1780))
+  if (age >= 1780) results(b, game, (age - 1780) / (victory - 1780), animated)
 }
