@@ -16,7 +16,6 @@ export function spirit(b: Brush, role: Exclude<Spirit, 'cat'>, elapsed: number) 
   const ms = elapsed % cycle,
     phase = (tau * ms) / cycle
   const breeze = (lag: number) => 0.68 * Math.sin(phase - lag) + 0.32 * Math.sin(2 * phase - lag)
-  const inhale = (1 - Math.cos(2 * phase)) / 2
   const flick = (delay: number) => {
     const t = (ms - delay) / 620
     return t > 0 && t < 1 ? Math.sin(t * tau) * Math.sin(t * Math.PI) : 0
@@ -34,26 +33,43 @@ export function spirit(b: Brush, role: Exclude<Spirit, 'cat'>, elapsed: number) 
   c.save()
   c.translate(0, role === 'rabbit' ? 132 : 82)
   c.scale(390 / 512, 390 / 512)
-  c.translate(0, 650)
-  c.scale(1, 1 + 0.011 * inhale)
-  c.translate(0, -650)
+  // Keep head, shoulders and lap registered to the original illustration.
   draw('body')
-  draw('left', 0, 0.029 * breeze(0))
-  draw('right', 0, -0.032 * breeze(0.58))
-  draw('lock', 0, 0.026 * breeze(0.85))
-  draw('ribbon', 0, -0.035 * breeze(1.2))
-  draw('sleeve', 1.7 * breeze(1.05))
-  draw('hem', 0, 0.021 * breeze(1.8))
-  if (role === 'phoenix') draw('plume', 3.2 * breeze(0.6))
-  else if (role === 'dragon') draw('gem', 0.8 * breeze(0.2))
-  else if (role === 'rabbit') {
-    draw('ear', 1.8 * breeze(0.3) + 4 * flick(560))
-    draw('leftEar', -1.4 * breeze(0.7) - 3.5 * flick(770))
+  draw('left', 0, 0.106 * breeze(0))
+  draw('right', 0, -0.105 * breeze(0.58))
+  draw('lock', 0, 0.098 * breeze(0.85))
+  draw('ribbon', 0, -0.11 * breeze(1.2))
+  draw('sleeve', 6.8 * breeze(1.05))
+  draw('hem', 0, 0.088 * breeze(1.8))
+  if (role === 'phoenix' || role === 'dragon') {
+    // The prop follows the wrist, then rotates around its own grip.
+    const [, , , , , , , , x, y] = parts.hand
+    c.save()
+    c.translate(x, y)
+    c.rotate((role === 'phoenix' ? 0.14 : 0.105) * breeze(0.15))
+    c.translate(-x, -y)
+    draw('hand')
+    if (role === 'phoenix') draw('plume', 13 * breeze(0.75))
+    else draw('gem', 6 * breeze(0.65))
+    c.restore()
+    if (role === 'dragon') draw('jade', 15 * breeze(1.8))
+    else draw('crown', 5.5 * breeze(1.6))
+  } else if (role === 'rabbit') {
+    draw('ear', 5 * breeze(0.3) + 9 * flick(560))
+    draw('leftEar', -4 * breeze(0.7) - 8 * flick(770))
+    draw('bead', 14 * breeze(1.1))
   } else {
-    draw('ear', 1.1 * breeze(0.3) + 3 * flick(560))
-    draw('leftEar', -1.2 * breeze(0.7) - 3.5 * flick(2850))
+    draw('ear', 3.2 * breeze(0.3) + 7 * flick(560))
+    draw('leftEar', -3.5 * breeze(0.7) - 7 * flick(2850))
+    if (role === 'fox') draw('tailTip', 10 * breeze(0.35))
+    else draw('sprig', -8 * breeze(1.3))
   }
-  draw('tassel', 5 * breeze(1.35))
+  draw('curl', 7 * breeze(0.45))
+  draw('tassel', 14 * breeze(1.35))
+  draw('pendant', 16 * breeze(1.85))
+  const accent = { fox: 8, deer: 8.5, phoenix: 5, dragon: 9, rabbit: 12 }[role]
+  if (role === 'dragon') draw('accent', 0, 0.12 * breeze(0.9))
+  else draw('accent', accent * breeze(0.9))
   const closed = blink(ms - 1130) + blink(ms - 3770)
   if (closed) {
     c.globalAlpha *= closed

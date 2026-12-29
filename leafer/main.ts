@@ -70,6 +70,8 @@ export async function launch(host: Host) {
   let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : '',
     page = 0,
     info: Skill | undefined
+  const homeStart = Date.now()
+  let lastHomeFrame = -Infinity
   let victoryStart = 0,
     lastVictoryFrame = -Infinity
   let warningUntil = 0,
@@ -367,12 +369,13 @@ export async function launch(host: Host) {
     const now = Date.now(),
       age = now - started
     const moonPage = menu === 'home' || menu === 'codex'
+    const animateHome = menu === 'home' && !host.reduced
     const gallery = menu === 'codex'
     if (dirty) {
       paint(
         base,
         (b) => {
-          if (moonPage) moon.stage(b, gallery, height)
+          if (moonPage) moon.stage(b, gallery, height, 0, animateHome ? 'sky' : 'both')
           else if (!game.atHome) b.board(game)
         },
         !moonPage,
@@ -382,6 +385,10 @@ export async function launch(host: Host) {
       panel.node.x = left + panel.x * scale
       overlay.node.visible = !!menu
       if (game.atHome) lastIdle = 0
+      if (animateHome) {
+        tiles.node.visible = true
+        lastHomeFrame = -Infinity
+      }
       if (menu === 'victory') {
         // Cache the illustration, scores and buttons beneath the moving parts.
         paint(base, dialog)
@@ -394,6 +401,10 @@ export async function launch(host: Host) {
       tileDirty = true
     }
     if (menu) {
+      if (animateHome && now - lastHomeFrame >= 32) {
+        paint(tiles, (b) => moon.stage(b, false, height, now - homeStart, 'pet'))
+        lastHomeFrame = now
+      }
       if (moonPage) return
       if (menu === 'victory') {
         if (!host.reduced && now - lastVictoryFrame >= 32) {

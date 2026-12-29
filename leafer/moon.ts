@@ -29,7 +29,8 @@ export class MoonMenu {
     this.notice = ''
     this.refresh()
   }
-  stage(b: Brush, gallery: boolean, height: number) {
+  stage(b: Brush, gallery: boolean, height: number, elapsed = 0, layer: 'sky' | 'pet' | 'both' = 'both') {
+    const ms = gallery ? 0 : elapsed % 4800
     const c = b.c
     const role = roles[this.selected]
     const left = gallery ? (390 * 376) / 960 : 0
@@ -38,7 +39,7 @@ export class MoonMenu {
     const ground = gallery ? height * 0.49 + zoom * 162 : height * 0.557
     c.save()
     c.translate(0, (844 - height) / 2)
-    {
+    if (layer !== 'pet') {
       c.fillStyle = '#160e30'
       c.fillRect(0, 0, 390, height)
       const skyHeight = Math.max(height, width * 1.5)
@@ -51,6 +52,10 @@ export class MoonMenu {
       c.fillStyle = shade
       c.fillRect(0, 0, 390, height)
     }
+    if (layer === 'sky') {
+      c.restore()
+      return
+    }
     c.beginPath()
     c.rect(left, 0, width, height)
     c.clip()
@@ -58,7 +63,7 @@ export class MoonMenu {
     c.scale(zoom, zoom)
     c.translate(-195, -483)
     if (role === 'cat') {
-      portrait(b, 0)
+      portrait(b, ms)
       shadePortrait(c)
       // The settlement scene ends in solid ink at y=625. Feather it into the
       // sky below the book when there is no score panel over the edge.
@@ -67,7 +72,7 @@ export class MoonMenu {
       fade.addColorStop(1, '#100a2300')
       c.fillStyle = fade
       c.fillRect(0, 625, 390, 106)
-    } else spirit(b, role, 0)
+    } else spirit(b, role, ms)
     c.restore()
   }
   draw(b: Brush, game: Game, gallery: boolean, height: number, buttons: Hit[]) {

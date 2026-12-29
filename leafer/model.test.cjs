@@ -177,7 +177,7 @@ buildSync({
   outfile: idleOut,
 })
 const { victoryIdle } = require(idleOut)
-test('六只灵宠仅在结算时循环播放，主页和图鉴保持静态', () => {
+test('六只灵宠在主页和结算循环播放，图鉴保持静态', () => {
   const menu = new MoonMenu(
     () => {},
     () => {},
@@ -213,7 +213,9 @@ test('六只灵宠仅在结算时循环播放，主页和图鉴保持静态', ()
       assert.ok(poses.some((p) => p[0] === 'part'))
       return poses
     }
-    for (const gallery of [true, false]) assert.deepEqual(frame(0, gallery), frame(1220, gallery))
+    assert.deepEqual(frame(0, true), frame(1220, true))
+    assert.notDeepEqual(frame(0, false), frame(1220, false))
+    assert.deepEqual(frame(1220, false), frame(6020, false))
     assert.notDeepEqual(frame(0), frame(1220))
     assert.deepEqual(frame(1220), frame(6020))
     if (role !== 'cat') {
@@ -221,5 +223,51 @@ test('六只灵宠仅在结算时循环播放，主页和图鉴保持静态', ()
       assert.equal(parts(1220), parts(0) + 1)
       assert.ok(frame(1220).filter((p) => p[0] === 'transform').length >= 5)
     }
+  }
+})
+
+test('整轮待机固定躯干和脸部，仅部件沿关节运动', () => {
+  const seated = require('./seated.json')
+  const cat = require('./victory-parts.json')
+  for (const role of roles) {
+    const frames = role === 'cat' ? cat : seated[role]
+    const fixed = role === 'cat' ? ['head', 'dress', 'book'] : ['body']
+    const moving = role === 'cat' ? ['paw', 'curlL', 'sleeveL'] : ['curl', 'sleeve', 'tassel', 'accent']
+    const poses = new Map([...fixed, ...moving].map((id) => [id, new Set()]))
+    const image = {}
+    const images = { [role === 'cat' ? 'victoryParts' : role + 'Parts']: image }
+    let transforms = []
+    const stack = []
+    const c = new Proxy(
+      {
+        globalAlpha: 1,
+        save() {
+          stack.push(transforms.slice())
+        },
+        restore() {
+          transforms = stack.pop()
+        },
+        drawImage(img, u, v, ...rect) {
+          if (img !== image) return
+          for (const [id, samples] of poses) {
+            if (frames[id][0] === u && frames[id][1] === v) samples.add(JSON.stringify([transforms, rect]))
+          }
+        },
+        createLinearGradient() {
+          return { addColorStop() {} }
+        },
+      },
+      {
+        get: (obj, k) =>
+          obj[k] ??
+          ((...args) => {
+            if (['rotate', 'scale', 'translate', 'transform'].includes(k)) transforms.push([k, ...args])
+          }),
+      },
+    )
+    for (let ms = 0; ms < 4800; ms += 120) victoryIdle({ c, images, img() {} }, ms, role)
+    for (const id of fixed) assert.equal(poses.get(id).size, 1, role + ' ' + id)
+    for (const id of moving) assert.ok(poses.get(id).size > 10, role + ' ' + id)
+    assert.equal(stack.length, 0)
   }
 })
