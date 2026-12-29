@@ -32,9 +32,8 @@ function strip(
     b.c.drawImage(im, src[i], sy, src[i + 1] - src[i], sh, dx[i], y - h / 2, dx[i + 1] - dx[i], h)
 }
 const bounds = {
-  board: [32, 47, 324, 312],
+  lacquer: [111, 77, 166, 245],
   book: [27, 46, 331, 313],
-  slot: [19, 35, 341, 329],
   back: [28, 25, 325, 323],
   gear: [28, 25, 347, 323],
   pedestal: [11, 60, 348, 270],
@@ -43,7 +42,8 @@ const bounds = {
   tag: [19, 40, 345, 129],
 }
 export function court(b: Brush, id: keyof typeof bounds, x: number, y: number, w: number, h = w) {
-  const f = courtAtlas.frames[`${id}.png` as keyof typeof courtAtlas.frames]
+  const key = id === 'lacquer' ? 'board' : id
+  const f = courtAtlas.frames[`${key}.png` as keyof typeof courtAtlas.frames]
   const [left, top, sw, sh] = bounds[id],
     sx = f.x + left,
     sy = f.y + top

@@ -1,19 +1,5 @@
-/*
- * 打书改书布拉斯 音效模块（Web Audio 实时合成，无外部音频文件）。
- *
- * 音效名：
- * - click        通用按钮点击（木鱼 / 木牌轻敲）
- * - card         点选兽决
- * - insert       打书·插入（前推 / 后推，轻快上扬）
- * - cover        打书·覆盖（落位更重）
- * - jump         冲突·跳位
- * - success      顶掉蓝书（按连击数叠加音阶）
- * - cycle        循环
- * - specialLost  特殊技能被顶掉
- * - victory      通关 / 完美通关
- * - toggleOn     打开音效开关
- *
- * 浏览器要求首次发声前有用户手势：页面在 pointerdown / keydown 时调用 unlock()。
+/* 原创游戏音效。按需合成单声道短采样，每种音色只渲染一次。
+ * 不依赖 Oscillator、Biquad 或压缩器，兼容精简的小游戏 Web Audio 实现。
  */
 (function (root, factory) {
   const api = factory(root);
@@ -22,337 +8,236 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  const MASTER_LEVEL = 0.65;
-  const LOOKAHEAD = 0.006;
-  const NOISE_SECONDS = 2;
-  const SUPPORTED = [
-    'click', 'card', 'insert', 'cover', 'jump', 'success',
-    'cycle', 'specialLost', 'victory', 'toggleOn',
-  ];
-  // 五声音阶的高音区，用于连击逐级上行；每升一个连击，起音与整段琶音都会抬高。
-  const COMBO_SCALE = [];
-  for (let octave = 0; octave < 4; octave += 1) {
-    [1046.5, 1174.66, 1318.51, 1568, 1760].forEach((freq) => {
-      COMBO_SCALE.push(freq * Math.pow(2, octave));
-    });
+  const RATE = 24000;
+  const TAU = Math.PI * 2;
+  const cache = new Map();
+  const active = new Set();
+  let context;
+  let enabled = true;
+
+  // Durations in seconds. Include the decay tail in the cached buffer.
+  const lengths = {
+    click: 0.13,
+    card: 0.23,
+    reroll: 0.33,
+    toggleOn: 0.38,
+    insert: 0.34,
+    cover: 0.37,
+    jump: 0.39,
+    cycle: 0.41,
+    redBreak: 0.31,
+    success: 0.58,
+    specialLost: 0.67,
+    failure: 0.83,
+    victory: 1.65,
+  };
+
+  function render(name, variant) {
+    const buffer = context.createBuffer(1, Math.ceil(lengths[name] * RATE), RATE);
+    const samples = buffer.getChannelData(0);
+    // Private PRNG keeps sound design independent of the engine's random stream.
+    let seed = 3791;
+    function random() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2147483648 - 1;
+    }
+
+    // Damped resonances, with a short pitch fall for skin and wood impacts.
+    function ring(at, hz, duration, level, bend = 0, attack = 0.002) {
+      const offset = Math.round(at * RATE);
+      const count = Math.min(Math.ceil(duration * RATE), samples.length - offset);
+      const step = (TAU * hz) / RATE;
+      const decay = Math.exp(-6 / count);
+      const settle = Math.exp(-1 / (0.019 * RATE));
+      let phase = 0;
+      for (let i = 0; i < count; i++) {
+        samples[offset + i] +=
+          Math.sin(phase) * level * Math.min(1, i / (attack * RATE), (count - i - 1) / 64);
+        phase += step * (1 + bend);
+        level *= decay;
+        bend *= settle;
+      }
+    }
+
+    // Subtract two low-passes for a moving band of air or paper friction.
+    function silk(at, duration, start, end, level, peak = 0.22) {
+      const offset = Math.round(at * RATE);
+      const count = Math.min(Math.ceil(duration * RATE), samples.length - offset);
+      let low = 0,
+        high = 0;
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const k = ((start + (end - start) * t) * TAU) / RATE;
+        const sample = random();
+        high += ((sample - high) * k) / (1 + k);
+        low += ((sample - low) * k) / (4 + k);
+        const env = t < peak ? t / peak : (1 - t) / (1 - peak);
+        samples[offset + i] += (high - low) * level * env * env;
+      }
+    }
+
+    function jade(at, hz, level, duration) {
+      ring(at, hz, duration, level);
+      ring(at, hz * 1.013, duration * 0.82, level * 0.31);
+      ring(at, hz * 2.68, duration * 0.35, level * 0.24);
+      ring(at, hz * 4.17, duration * 0.16, level * 0.13);
+    }
+
+    function strike(hz, level) {
+      ring(0, hz, 0.29, level, 1.35);
+      ring(0.002, hz * 2.38, 0.15, level * 0.57, 0.36);
+      silk(0, 0.083, 4400, 600, level * 1.4, 0.04);
+    }
+
+    function fragments(hz, level) {
+      silk(0, 0.115, 5400, 1750, level * 2, 0.04);
+      for (let i = 0; i < 7; i++) {
+        const at = 0.006 + i * i * 0.0045;
+        ring(at, hz * (1 + random() * 0.44), 0.092, level / (1 + i * 0.45), 0.08);
+        silk(at, 0.04, 3300, 950, level, 0.08);
+      }
+    }
+
+    switch (name) {
+      case 'click': // 轻碰玉扣
+        jade(0, 815, 0.124, 0.12);
+        ring(0, 326, 0.069, 0.147, 0.3);
+        break;
+      case 'toggleOn':
+        jade(0, 663, 0.135, 0.36);
+        silk(0.005, 0.18, 1100, 3900, 0.09);
+        break;
+      case 'card': // 揭页、指腹划过纸面
+        silk(0, 0.09, 3500, 1500, 0.33, 0.09);
+        silk(0.032, 0.19, 660, 4100, 0.32, 0.41);
+        ring(0.004, 284, 0.13, 0.16, 0.48);
+        break;
+      case 'reroll':
+        for (let i = 0; i < 3; i++) {
+          silk(i * 0.067, 0.147, 1100 + i * 310, 4200, 0.34, 0.23);
+          ring(i * 0.067, 342 - i * 36, 0.084, 0.12, 0.47);
+        }
+        break;
+      case 'insert':
+        strike(152, 0.29);
+        silk(0.015, 0.31, 430, 3100, 0.49, 0.36);
+        ring(0.096, 418, 0.16, 0.119, 0.24);
+        break;
+      case 'cover': // 落印，低频留出手机扬声器能还原的泛音
+        strike(106, 0.42);
+        ring(0.012, 346, 0.2, 0.19, 0.13);
+        ring(0.021, 693, 0.33, 0.093);
+        break;
+      case 'jump':
+        silk(0, 0.13, 800, 5200, 0.41, 0.43);
+        silk(0.102, 0.23, 3800, 550, 0.33, 0.15);
+        ring(0.109, 210, 0.26, 0.27, 1.2);
+        break;
+      case 'cycle':
+        silk(0, 0.36, 2900, 480, 0.28, 0.34);
+        silk(0.106, 0.29, 370, 3400, 0.28, 0.58);
+        jade(0.139, 922, 0.083, 0.25);
+        break;
+      case 'redBreak':
+        fragments(1090, 0.15);
+        ring(0.015, 229, 0.17, 0.166, 0.28);
+        break;
+      case 'success': {
+        // Cap the pitch and add resonant weight at high combos.
+        const hz = 710 * 2 ** (variant / 9);
+        fragments(2350, 0.105);
+        jade(0.014, hz, 0.159, 0.48);
+        if (variant >= 2) ring(0.026, hz / 2, 0.39, 0.105, 0.035);
+        if (variant >= 4) silk(0.026, 0.47, 1300, 5400, 0.18, 0.21);
+        break;
+      }
+      case 'specialLost':
+        ring(0, 524, 0.63, 0.217, 0.34);
+        ring(0.01, 512, 0.49, 0.105, 0.27);
+        silk(0, 0.56, 3000, 320, 0.27, 0.14);
+        break;
+      case 'failure':
+        ring(0, 168, 0.76, 0.223, 0.32, 0.013);
+        ring(0.016, 342, 0.59, 0.108, 0.12, 0.016);
+        silk(0.006, 0.78, 1480, 220, 0.25, 0.19);
+        break;
+      case 'victory': {
+        // One resonating gong with a silk swell and scattered bright particles.
+        const perfect = variant & 1,
+          final = variant & 2;
+        strike(124, 0.33);
+        ring(0.055, 311, 1.56, 0.21, 0.029, 0.064);
+        ring(0.063, 468, 1.4, 0.122, 0.016, 0.073);
+        silk(0.001, 1.21, 550, 3800, 0.31, 0.32);
+        jade(0.31, 933, 0.143, 1.27);
+        if (perfect) jade(0.35, 1399, 0.083, 1.15);
+        if (final) ring(0.25, 155, 1.34, 0.188, 0.09, 0.06);
+        for (let i = 0; i < (perfect || final ? 17 : 9); i++)
+          ring(0.43 + random() * 0.27 + i * 0.038, 2300 + random() * 1300, 0.24, 0.041);
+        break;
+      }
+    }
+    return buffer;
   }
 
-  let ctx = null;
-  let master = null;
-  let enabled = true;
-  let failed = false;
-  let noiseBuffer = null;
-
-  function getContext() {
-    if (!enabled || failed) return null;
-    if (ctx) return ctx;
-    const Ctor = root.AudioContext || root.webkitAudioContext;
-    if (typeof Ctor !== 'function') {
-      failed = true;
-      return null;
-    }
+  function unlock() {
+    if (!enabled) return;
     try {
-      ctx = new Ctor();
-      master = ctx.createGain();
-      master.gain.value = MASTER_LEVEL;
-      const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -20;
-      compressor.knee.value = 18;
-      compressor.ratio.value = 4;
-      compressor.attack.value = 0.004;
-      compressor.release.value = 0.22;
-      master.connect(compressor);
-      compressor.connect(ctx.destination);
-      return ctx;
-    } catch (err) {
-      failed = true;
-      ctx = null;
-      master = null;
-      return null;
+      if (!context || context.state === 'closed') {
+        const Ctor = root.AudioContext || root.webkitAudioContext;
+        if (!Ctor) return;
+        context = new Ctor();
+        cache.clear();
+        active.clear();
+      }
+      if (context.state === 'suspended' || context.state === 'interrupted') {
+        const pending = context.resume();
+        if (pending && pending.catch) pending.catch(() => {});
+      }
+    } catch (_) {
+      /* A later user gesture may unlock sound. */
+    }
+  }
+
+  function stop(source) {
+    active.delete(source);
+    try {
+      source.stop();
+    } catch (_) {
+      /* Already finished. */
+    }
+  }
+
+  function play(name, options = {}) {
+    if (!enabled || !Object.prototype.hasOwnProperty.call(lengths, name)) return;
+    unlock();
+    if (!context) return;
+    try {
+      const variant =
+        name === 'success'
+          ? Math.max(0, Math.min(7, Math.floor(options.combo || 1) - 1))
+          : name === 'victory'
+            ? (options.perfect ? 1 : 0) + (options.final ? 2 : 0)
+            : 0;
+      const key = name + variant;
+      if (!cache.has(key)) cache.set(key, render(name, variant));
+      const source = context.createBufferSource();
+      source.buffer = cache.get(key);
+      source.onended = () => active.delete(source);
+      source.connect(context.destination);
+      const delay = Number(options.delay);
+      source.start(context.currentTime + (Number.isFinite(delay) && delay > 0 ? delay : 0));
+      if (active.size >= 12) stop(active.values().next().value);
+      active.add(source);
+    } catch (_) {
+      /* Missing audio capabilities must never block play. */
     }
   }
 
   function setEnabled(value) {
     enabled = Boolean(value);
+    if (!enabled) active.forEach(stop);
   }
 
-  function unlock() {
-    if (!enabled) return;
-    const context = getContext();
-    if (!context) return;
-    if (context.state === 'suspended') {
-      context.resume().catch(() => {});
-    }
-  }
-
-  function play(name, options) {
-    if (!enabled) return;
-    const context = getContext();
-    if (!context) return;
-    const sound = SOUNDS[name];
-    if (!sound) return;
-    if (context.state === 'suspended') {
-      context.resume().catch(() => {});
-    }
-    const opts = options || {};
-    const delay = Number(opts.delay);
-    const when = context.currentTime + LOOKAHEAD + (Number.isFinite(delay) && delay > 0 ? delay : 0);
-    try {
-      sound(context, master, when, opts);
-    } catch (err) {
-      // 单个音效调度失败不影响游戏。
-    }
-  }
-
-  function getNoiseBuffer(context) {
-    if (noiseBuffer && noiseBuffer.sampleRate === context.sampleRate) return noiseBuffer;
-    const length = Math.max(1, Math.floor(context.sampleRate * NOISE_SECONDS));
-    const buffer = context.createBuffer(1, length, context.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
-    noiseBuffer = buffer;
-    return buffer;
-  }
-
-  function envelopeGain(context, when, duration, peak, attack) {
-    const gain = context.createGain();
-    const level = Math.max(0.0001, Number(peak) || 0.08);
-    const attackTime = Math.max(0.001, Math.min(Number(attack) || 0.005, duration * 0.8));
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(level, when + attackTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-    return gain;
-  }
-
-  function tone(context, destination, specs, when) {
-    const start = when + (specs.delay || 0);
-    const duration = Math.max(0.02, Number(specs.duration) || 0.1);
-    const osc = context.createOscillator();
-    osc.type = specs.type || 'sine';
-    const freq = Math.max(20, Number(specs.freq) || 440);
-    osc.frequency.setValueAtTime(freq, start);
-    if (specs.endFreq && specs.endFreq !== freq) {
-      const glide = specs.glideDuration
-        ? Math.min(duration, Math.max(0.01, Number(specs.glideDuration)))
-        : duration;
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, Number(specs.endFreq)), start + glide);
-    }
-    if (specs.detune) osc.detune.setValueAtTime(Number(specs.detune), start);
-    const gain = envelopeGain(context, start, duration, specs.gain, specs.attack);
-    osc.connect(gain);
-    gain.connect(destination);
-    osc.start(start);
-    osc.stop(start + duration + 0.04);
-  }
-
-  function noise(context, destination, specs, when) {
-    const start = when + (specs.delay || 0);
-    const duration = Math.max(0.02, Number(specs.duration) || 0.1);
-    const source = context.createBufferSource();
-    source.buffer = getNoiseBuffer(context);
-    source.loop = true;
-    const filter = context.createBiquadFilter();
-    filter.type = specs.type || 'bandpass';
-    const freq = Math.max(20, Number(specs.freq) || 1200);
-    filter.frequency.setValueAtTime(freq, start);
-    if (specs.endFreq && specs.endFreq !== freq) {
-      filter.frequency.exponentialRampToValueAtTime(Math.max(20, Number(specs.endFreq)), start + duration);
-    }
-    filter.Q.value = Number.isFinite(Number(specs.q)) ? Number(specs.q) : 0.8;
-    const gain = envelopeGain(context, start, duration, specs.gain, specs.attack);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(destination);
-    source.start(start, Math.random() * 1.5);
-    source.stop(start + duration + 0.04);
-  }
-
-  // 带一个高八度泛音的钟 / 磬音色。
-  function chime(context, destination, specs, when) {
-    tone(context, destination, {
-      type: specs.type || 'sine',
-      freq: specs.freq,
-      duration: specs.duration,
-      gain: specs.gain,
-      attack: specs.attack || 0.004,
-      delay: specs.delay,
-    }, when);
-    tone(context, destination, {
-      type: 'sine',
-      freq: specs.freq * 2.005,
-      duration: specs.duration * 0.55,
-      gain: (Number(specs.gain) || 0.08) * 0.32,
-      attack: 0.003,
-      delay: specs.delay,
-    }, when);
-  }
-
-  function soundClick(context, destination, when) {
-    tone(context, destination, {
-      type: 'sine', freq: 720, endFreq: 440, duration: 0.075, gain: 0.24, attack: 0.001, glideDuration: 0.05,
-    }, when);
-    tone(context, destination, {
-      type: 'triangle', freq: 1480, endFreq: 900, duration: 0.045, gain: 0.06, attack: 0.001, glideDuration: 0.035,
-    }, when);
-    noise(context, destination, {
-      type: 'bandpass', freq: 2400, q: 1.1, duration: 0.035, gain: 0.07, attack: 0.001,
-    }, when);
-  }
-
-  function soundCard(context, destination, when) {
-    noise(context, destination, {
-      type: 'bandpass', freq: 950, endFreq: 2800, q: 0.9, duration: 0.2, gain: 0.15, attack: 0.012,
-    }, when);
-    tone(context, destination, {
-      type: 'sine', freq: 880, endFreq: 1320, duration: 0.16, gain: 0.045, attack: 0.01,
-    }, when);
-  }
-
-  function soundInsert(context, destination, when) {
-    noise(context, destination, {
-      type: 'bandpass', freq: 1400, endFreq: 4400, q: 1.2, duration: 0.3, gain: 0.16, attack: 0.01,
-    }, when);
-    tone(context, destination, {
-      type: 'triangle', freq: 420, endFreq: 980, duration: 0.24, gain: 0.13, attack: 0.006,
-    }, when);
-    chime(context, destination, { freq: 1318.51, delay: 0.09, duration: 0.42, gain: 0.085 }, when);
-    chime(context, destination, { freq: 1975.53, delay: 0.13, duration: 0.34, gain: 0.045 }, when);
-  }
-
-  function soundCover(context, destination, when) {
-    tone(context, destination, {
-      type: 'sine', freq: 190, endFreq: 62, duration: 0.28, gain: 0.46, attack: 0.002,
-    }, when);
-    tone(context, destination, {
-      type: 'triangle', freq: 330, endFreq: 130, duration: 0.15, gain: 0.14, attack: 0.002,
-    }, when);
-    noise(context, destination, {
-      type: 'lowpass', freq: 820, endFreq: 240, q: 0.7, duration: 0.16, gain: 0.24, attack: 0.002,
-    }, when);
-    noise(context, destination, {
-      type: 'bandpass', freq: 2100, q: 1, duration: 0.038, gain: 0.1, attack: 0.001,
-    }, when);
-  }
-
-  function soundJump(context, destination, when) {
-    noise(context, destination, {
-      type: 'bandpass', freq: 520, endFreq: 4200, q: 1.3, duration: 0.26, gain: 0.16, attack: 0.008,
-    }, when);
-    tone(context, destination, {
-      type: 'sine', freq: 300, endFreq: 1180, duration: 0.22, gain: 0.12, attack: 0.004,
-    }, when);
-    chime(context, destination, { freq: 1760, delay: 0.12, duration: 0.34, gain: 0.055 }, when);
-  }
-
-  function soundSuccess(context, destination, when, options) {
-    const combo = Math.max(1, Math.floor(Number(options && options.combo) || 1));
-    const count = Math.min(4, combo + 1);
-    const start = Math.min(COMBO_SCALE.length - count, Math.max(0, combo - 1));
-    const notes = COMBO_SCALE.slice(start, start + count);
-    notes.forEach((freq, index) => {
-      chime(context, destination, {
-        freq,
-        delay: index * 0.065,
-        duration: 0.34,
-        gain: index === 0 ? 0.085 : 0.07,
-      }, when);
-    });
-  }
-
-  function soundCycle(context, destination, when) {
-    tone(context, destination, {
-      type: 'triangle', freq: 330, endFreq: 220, duration: 0.2, gain: 0.11, attack: 0.01,
-    }, when);
-    tone(context, destination, {
-      type: 'triangle', freq: 220, endFreq: 330, duration: 0.24, gain: 0.1, attack: 0.01, delay: 0.18,
-    }, when);
-  }
-
-  function soundSpecialLost(context, destination, when) {
-    tone(context, destination, {
-      type: 'triangle', freq: 392, endFreq: 262, duration: 0.3, gain: 0.17, attack: 0.006,
-    }, when);
-    tone(context, destination, {
-      type: 'triangle', freq: 311, endFreq: 196, duration: 0.42, gain: 0.15, attack: 0.006, delay: 0.2,
-    }, when);
-    noise(context, destination, {
-      type: 'lowpass', freq: 520, duration: 0.32, gain: 0.05, attack: 0.01, delay: 0.2,
-    }, when);
-  }
-
-  function soundVictory(context, destination, when, options) {
-    const perfect = Boolean(options && options.perfect);
-    const final = Boolean(options && options.final);
-    tone(context, destination, {
-      type: 'sine', freq: 120, endFreq: 48, duration: 0.55, gain: 0.34, attack: 0.002,
-    }, when);
-    noise(context, destination, {
-      type: 'lowpass', freq: 360, duration: 0.32, gain: 0.12, attack: 0.004,
-    }, when);
-    noise(context, destination, {
-      type: 'bandpass', freq: 1600, endFreq: 5000, q: 0.8, duration: 0.9, gain: 0.05, attack: 0.12,
-    }, when);
-
-    const fanfare = [
-      { freq: 587.33, delay: 0.1 },
-      { freq: 880, delay: 0.24 },
-      { freq: 1174.66, delay: 0.38 },
-      { freq: 1318.51, delay: 0.54 },
-      { freq: 1567.98, delay: 0.7 },
-    ];
-    fanfare.forEach((note, index) => {
-      chime(context, destination, {
-        freq: note.freq,
-        delay: note.delay,
-        duration: 0.55,
-        gain: index === fanfare.length - 1 ? 0.095 : 0.075,
-      }, when);
-    });
-
-    [587.33, 880, 1174.66, 1760].forEach((freq) => {
-      chime(context, destination, { freq, delay: 0.92, duration: 1.05, gain: 0.055 }, when);
-    });
-
-    if (perfect || final) {
-      const extra = perfect
-        ? [1479.98, 1760, 2093, 2349.32]
-        : [1318.51, 1567.98, 1975.53, 2349.32];
-      extra.forEach((freq, index) => {
-        chime(context, destination, {
-          freq,
-          delay: 1.06 + index * 0.09,
-          duration: 0.65,
-          gain: 0.045,
-        }, when);
-      });
-    }
-  }
-
-  function soundToggleOn(context, destination, when) {
-    chime(context, destination, { freq: 880, duration: 0.28, gain: 0.08 }, when);
-    chime(context, destination, { freq: 1318.51, delay: 0.08, duration: 0.32, gain: 0.07 }, when);
-  }
-
-  const SOUNDS = {
-    click: soundClick,
-    card: soundCard,
-    insert: soundInsert,
-    cover: soundCover,
-    jump: soundJump,
-    success: soundSuccess,
-    cycle: soundCycle,
-    specialLost: soundSpecialLost,
-    victory: soundVictory,
-    toggleOn: soundToggleOn,
-  };
-
-  return {
-    play,
-    unlock,
-    setEnabled,
-    isEnabled() {
-      return enabled;
-    },
-    supported: SUPPORTED.slice(),
-  };
+  return { play, unlock, setEnabled, isEnabled: () => enabled, supported: Object.keys(lengths) };
 });

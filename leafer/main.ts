@@ -333,6 +333,7 @@ export async function launch(host: Host) {
         () => {
           progress.sound = !progress.sound
           audio.setEnabled(progress.sound)
+          if (progress.sound) audio.play('toggleOn')
           game.persist()
         },
         progress.sound,
@@ -360,6 +361,10 @@ export async function launch(host: Host) {
       button('知道了', 195, top + h - 57, 174, back, true)
     }
   }
+  function openFromBoard(next: Menu) {
+    audio.play('click')
+    open(next)
+  }
   function tap(x: number, y: number) {
     audio.unlock()
     if (menu) {
@@ -379,8 +384,8 @@ export async function launch(host: Host) {
       panel.node.x = left + panel.x * scale
     }
     if (game.run.mode === 'challenge' && ((y > 345 && y < 383 && x > 210) || (y > 272 && y < 320)))
-      return open('details')
-    if (x > 5 && x < 129 && y > 350 && y < 521) return open('spirits')
+      return openFromBoard('details')
+    if (x > 5 && x < 129 && y > 350 && y < 521) return openFromBoard('spirits')
     if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
       const i = Math.floor((x - 16) / 121)
       if ((x - 16) % 121 > 116) return
@@ -396,15 +401,15 @@ export async function launch(host: Host) {
       return
     }
     if (y > 596 && y < 630 && x > 277 && x < 378) {
-      audio.play('click')
+      audio.play('reroll')
       game.reroll()
       hint = Date.now() + 300
       dirty = true
-    } else if (y > 105 && y < 176 && x < 68) open('leave')
-    else if (y > 105 && y < 176 && x > 320) open('settings')
+    } else if (y > 105 && y < 176 && x < 68) openFromBoard('leave')
+    else if (y > 105 && y < 176 && x > 320) openFromBoard('settings')
     else {
       info = game.run.pet.find((s, i) => Math.abs(cell(i).x - x) < 24 && Math.abs(cell(i).y - y) < 22)
-      if (info) open('info')
+      if (info) openFromBoard('info')
     }
   }
   let dragY: number | undefined
@@ -504,6 +509,7 @@ export async function launch(host: Host) {
       if (!landed && age >= (host.reduced ? 0 : flight)) {
         const { primary, cycle } = m.result
         audio.play(primary === 'cover' ? 'cover' : primary === 'jump' ? 'jump' : 'insert')
+        if (m.result.lost.tier === 'high') audio.play('redBreak')
         if (cycle) audio.play('cycle', { delay: 0.18 })
         landed = true
       }
@@ -515,6 +521,7 @@ export async function launch(host: Host) {
         finished = true
         game.settleTrial()
         if (m.failed) {
+          audio.play('failure')
           move = undefined
           open('failure')
           return

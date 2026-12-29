@@ -1128,6 +1128,7 @@
     state.pendingAnimation = null;
     const verdict = state.mode === 'challenge' ? TrialGoals.evaluate(state.stage, state) : null;
     if (verdict?.failed) {
+      playSfx('failure');
       state.busy = false;
       openModal(settleTrial(verdict));
       return;
@@ -2273,6 +2274,7 @@
     if (primary === 'cover') playSfx('cover');
     else if (primary === 'jump') playSfx('jump');
     else playSfx('insert');
+    if (anim.result.lost?.tier === 'high') playSfx('redBreak');
     if (anim.result.cycle) playSfx('cycle', { delay: 0.18 });
   }
 
@@ -2518,6 +2520,7 @@
       return;
     }
     if (action === 'play-card') playSfx('card');
+    else if (action === 'reroll-cards') playSfx('reroll');
     else playSfx('click');
 
     switch (action) {

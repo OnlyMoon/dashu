@@ -191,7 +191,9 @@ body::before { background: none; }
 .pet-main {
   position:relative;
   padding:5.4cqw 4.6cqw 5.4cqw;
-  border-image:url("assets/court/silk/board.webp") 80 fill / min(10cqw,10cqh);
+  border-image:none; border-radius:4cqw;
+  background:url("assets/court/silk/board.webp") center / 170% 140% no-repeat;
+  box-shadow:inset 0 0 0 1.2px #dbb58c;
 }
 .pet-main-head {
   margin:0 .7cqw 1.45cqw;
@@ -219,9 +221,9 @@ body::before { background: none; }
 }
 .game-screen .skill-cell, .game-screen .skill-cell.filled, .game-screen .skill-cell.empty,
 .fx-layer .skill-cell.ghost {
-  border:0; border-radius:0; overflow:visible;
-  background:url("assets/court/court-ui.webp") 25% center / 900% 100% no-repeat;
-  box-shadow:none;
+  border:0; border-radius:18%; overflow:visible;
+  background:#1e132fba;
+  box-shadow:inset 0 0 0 1px #ab89aa75;
 }
 .game-screen .skill-cell { aspect-ratio:232/215; width:100%; place-self:center; }
 .skill-cell.empty::after { content:none; }

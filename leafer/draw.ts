@@ -34,10 +34,9 @@ export class Brush {
     c.restore()
   }
   // arcTo works on mini-game canvases that lack roundRect.
-  private iconPath(x: number, y: number, size: number) {
+  private iconPath(x: number, y: number, size: number, radius = size * 0.18) {
     const c = this.c,
-      half = size / 2,
-      radius = size * 0.18
+      half = size / 2
     const l = x - half,
       r = x + half,
       t = y - half,
@@ -150,7 +149,18 @@ export class Brush {
   skillPanel(game: Game) {
     const { run: r, stage: s } = game,
       classic = r.mode === 'classic'
-    court(this, 'board', 256, 464, 242, 240)
+    // Sample only the plain lacquer. Keep ornamentation outside the skill grid.
+    const c = this.c
+    c.save()
+    this.iconPath(256, 464, 233, 14)
+    c.clip()
+    court(this, 'lacquer', 256, 464, 234)
+    c.strokeStyle = '#dbb58c'
+    c.lineWidth = 2.5
+    c.stroke()
+    c.fillStyle = '#e0c29742'
+    c.fillRect(154, 381, 204, 1)
+    c.restore()
 
     this.text('打书台', 192, 369, 10, '#ffe2a3')
     if (classic) this.text('4×4 技能格', 310, 369, 10)
@@ -172,10 +182,18 @@ export class Brush {
     }
   }
   slots() {
+    const c = this.c
+    c.save()
+    c.fillStyle = '#1e132fba'
+    c.strokeStyle = '#ab89aa75'
+    c.lineWidth = 1
     for (let i = 0; i < 16; i++) {
       const p = cell(i)
-      court(this, 'slot', p.x, p.y, 46, 45)
+      this.iconPath(p.x, p.y, 42)
+      c.fill()
+      c.stroke()
     }
+    c.restore()
   }
   hints(game: Game, t: number) {
     const { pet, cards } = game.run
