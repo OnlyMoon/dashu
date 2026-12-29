@@ -3,6 +3,7 @@ export const data = require('../generated/cbg-skills.js')
 export const rules = require('../config/rules.js')
 export const stages = require('../config/stages.js').data
 const goals = require('../config/goals.js')
+export type ObjectiveRow = { title: string; body: string; value: string; done: boolean; missed: boolean }
 export type GoalRow = { type: string; label: string; actual: number; target: number; done: boolean }
 export type Verdict = {
   meter: { label: string; value: number; total: number }
@@ -119,6 +120,10 @@ export class Game {
   }
   get stage() {
     return getStage(this.run.mode, this.run.stageIndex)
+  }
+  get objectives(): ObjectiveRow[] {
+    const trial = this.trial
+    return goals.objectiveRows(trial, trial ? 0 : engine.redCount(this.run.pet), this.run.pet.length)
   }
   get trial() {
     return this.run.mode === 'challenge' ? evaluate(this.stage, this.run) : null

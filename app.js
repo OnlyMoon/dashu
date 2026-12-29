@@ -1312,17 +1312,16 @@
       root.innerHTML = renderStageList();
       positionMap();
     } else if (state.screen === 'game') {
-      const oldProgress = Number(oldScreen?.querySelector('.progress-track')?.getAttribute('aria-valuenow'));
+      const oldRows = oldScreen?.querySelectorAll('.objective-row');
       root.innerHTML = renderGame();
       const board = root.querySelector('.game-screen');
       if (!keepGameScroll || !state.pendingAnimation) board.classList.add('deal-in');
       if (keepGameScroll && state.pendingAnimation) {
         board.classList.add('book-used');
-        const track = board.querySelector('.progress-track');
-        const value = Number(track.getAttribute('aria-valuenow'));
-        for (let i = Math.min(oldProgress, value); i < Math.max(oldProgress, value); i++) {
-          track.children[i]?.classList.add('changed');
-        }
+        board.querySelectorAll('.objective-row').forEach((row, i) => {
+          if (row.textContent !== oldRows?.[i]?.textContent || row.className !== oldRows?.[i]?.className)
+            row.classList.add('changed');
+        });
       }
       playPetIdle();
       layoutSortHints();
@@ -1612,14 +1611,16 @@
       </section>`;
   }
 
-  function specialGoalHtml(v) {
-    const short = { highCount: '红', preserveSpecials: '特', preserveInitialCore: '核',
-      noBlue: '蓝', hasSkills: '指定', maxBooksUsed: '用' };
-    const parts = v.required.map(r => r.type === 'noBlue' ? '余蓝' + r.actual : `${short[r.type]}${r.actual}/${r.target}`);
-    if (!v.custom && v.optional.length) parts.push(`特${v.optional[0].actual}/${v.optional[0].target}`);
-    if (v.limit) parts.push(`余${v.limit.target - state.usedBooks}本`);
-    return `<button class="special-goal trial-chip" data-action="trial-details" aria-label="查看挑战条件">
-      <span>${parts.join('·')}</span> ›</button>`;
+  function objectiveHtml(trial, pet) {
+    const rows = TrialGoals.objectiveRows(trial, engine.redCount(pet), pet.length);
+    const content = rows.map((r, i) => `
+      <span class="objective-row ${r.done ? 'met' : r.missed ? 'missed' : ''}" style="--row:${i}">
+        <i aria-hidden="true"></i><b>${esc(r.title)}</b><span>${esc(r.body)}</span>
+        <strong>${esc(r.value)}</strong><em>${r.done ? '✓' : r.missed ? '×' : ''}</em>
+      </span>`).join('');
+    return trial
+      ? `<button class="objectives" data-action="trial-details">${content}</button>`
+      : `<div class="objectives classic">${content}</div>`;
   }
 
   function sortHintInsertIndex(card, sortedPet) {
@@ -1747,8 +1748,6 @@
     const pet = engine.sortPet(state.pet);
     const n = pet.length;
     const trial = state.mode === 'challenge' ? TrialGoals.evaluate(state.stage, state) : null;
-    const red = trial?.meter.value ?? engine.redCount(pet);
-    const total = trial?.meter.total ?? n;
     const isClassic = state.mode === 'classic';
     const stage = state.stage;
     const initialRed = isClassic ? Math.max(0, Number(stage.coreHigh) || 0) : 0;
@@ -1757,13 +1756,12 @@
     const subtitle = isClassic
       ? `${n} 技能 · ${initialRed > 0 ? `${initialRed} 红 ${initialBlue} 蓝起手` : '全蓝起手'}`
       : `第 ${stage.chapter} 大关 · ${n} 技能 · 特殊×${stage.specials}`;
-    const progressLabel = trial?.meter.label ?? (n === 4 ? '四红进度' : '全红进度');
     const statLeadValue = esc(formatBest(getBestBooksForCurrent()));
     const visible = pet.slice(0, Math.min(n, VISIBLE_SLOTS));
     const pageHint = '4×4 技能格';
     const headChip = isClassic
       ? `<span class="page-hint">${pageHint}</span>`
-      : (specialGoalHtml(trial) || `<span class="page-hint">${pageHint}</span>`);
+      : '<button class="page-hint" data-action="trial-details">条件详情 ›</button>';
     const cells = [];
 
     for (let i = 0; i < VISIBLE_SLOTS; i += 1) {
@@ -1792,7 +1790,7 @@
       : `<span class="round-hint">${roundHint}</span>`;
 
     return `
-      <div class="screen game-screen${SHOW_BATTLE_LOG ? '' : ' battle-log-hidden'}">
+      <div class="screen game-screen${isClassic ? '' : ' trial-board'}${SHOW_BATTLE_LOG ? '' : ' battle-log-hidden'}">
         <header class="topbar game-top">
           <button type="button" class="icon-btn" data-action="game-back" aria-label="返回"></button>
           <div class="topbar-title">
@@ -1817,15 +1815,7 @@
           </div>
         </section>
 
-        <section class="progress-section">
-          <div class="progress-head">
-            <span>${progressLabel}</span>
-            <strong>${red}/${total}</strong>
-          </div>
-          <div class="progress-track" role="progressbar" aria-label="${progressLabel}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${red}">
-            ${Array.from({ length: total }, (_, i) => '<i class="'+ (i < red ? 'progress-fill' : 'progress-empty') +'"></i>').join('')}
-          </div>
-        </section>
+        <section class="progress-section" aria-label="通关条件">${objectiveHtml(trial, pet)}</section>
 
         <section class="pet-panel" aria-label="灵宠打书台">
           <div class="pet-side">

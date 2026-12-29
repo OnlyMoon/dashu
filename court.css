@@ -87,7 +87,7 @@ body::before { background: none; }
   font-size:clamp(15px,4.35cqw,23px);
 }
 /* The pill has 58px end caps on a 102px-high source. Stretch only the blank centre. */
-.game-screen .progress-section, .game-screen .panel-tag, .game-screen .special-goal:not(.lost),
+.game-screen .panel-tag, .game-screen .special-goal:not(.lost),
 .game-screen .pet-type, .game-screen .round-reroll, .game-screen .round-hint, .game-screen .book-card .book-meta .book-category {
   background:none;
   border-image:url("assets/court/pill.png") 0 58 fill / 0 calc(var(--pill-h) * 58 / 102);
@@ -97,28 +97,9 @@ body::before { background: none; }
   position:relative;
   margin:1cqw 7% 0;
   --pill-h:clamp(32px,7.4cqw,46px);
-  --track:calc(var(--pill-h) * .26);
+  height:var(--pill-h);
   overflow:visible;
 }
-.progress-head {
-  display:flex; justify-content:space-between; align-items:center; height:100%; margin:0; padding:0 8%;
-  color:#fff1c5; font-weight:700; font-size:clamp(10px,2.9cqw,16px);
-}
-.progress-head strong { font-size:inherit; color:inherit; }
-.game-screen .progress-track {
-  position:absolute; top:50%; translate:0 -50%; left:27%; width:50%; height:50%;
-  display:flex; justify-content:center; align-items:center; gap:.6cqw;
-  background:none; border:0; box-shadow:none;
-}
-.game-screen .progress-track i {
-  flex:0 1 4cqw; aspect-ratio:1; height:auto; border-radius:20%;
-  border:1px solid #b48887; background:#261733;
-}
-.game-screen .progress-track .progress-fill {
-  background:linear-gradient(#fff6cf,#ffcf6b,#e77a28); border-color:#fff0b3;
-}
-.game-screen .progress-fill::after { content:none; }
-
 /* The pedestal and the portrait are independent, so the portrait can float. */
 .game-screen .pet-panel {
   padding:0; gap:0; border:0; box-shadow:none; background:none;
@@ -357,7 +338,6 @@ body::before { background: none; }
   .game-screen .progress-section {
     --pill-h:6cqh; margin:-1cqh 11% 0; z-index:2;
   }
-  .progress-head { font-size:min(2.45cqw,2.2cqh); }
   .game-screen .pet-panel {
     height:46cqh; margin:-1.7cqh 8.8% 0 6%;
   }
@@ -436,7 +416,7 @@ body::before { background: none; }
 @media (prefers-reduced-motion:no-preference) {
   .game-top::before { animation:dragon-drift 5s ease-in-out infinite alternate; }
 
-  .pet-side::before, .progress-fill::after { animation:light-pulse 2s ease-in-out infinite alternate; }
+  .pet-side::before { animation:light-pulse 2s ease-in-out infinite alternate; }
   .success-pulse .pet-side::before, .success-pulse .pet-main { animation:light-hit .65s ease-out; }
 }
 @keyframes dragon-drift { to { transform:translate(-4%,-3%) rotate(-5deg); opacity:.8; } }
@@ -642,8 +622,6 @@ body::before { background: none; }
 .trial-stars i { font-style:normal; -webkit-text-stroke:.7px #ffdf9a; text-shadow:0 1px 3px #4e1f0e; }
 .trial-stars i:nth-child(2) { transform:translateY(2px); }
 .trial-stars .lit { color:#ffdc55; -webkit-text-stroke:.8px #fff5ae; filter:drop-shadow(0 0 4px #ffac15); }
-.game-screen .trial-chip { cursor:pointer; touch-action:manipulation; }
-.trial-chip span { overflow:hidden; text-overflow:ellipsis; }
 .modal-overlay:has(.trial-panel) {
   background:radial-gradient(ellipse,#37204f80,#140d2acc);
   padding:calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
@@ -730,10 +708,6 @@ body::before { background: none; }
   background:linear-gradient(#9360a05c,#2811438c),url(assets/moon/moonhall.webp) center 32% / cover;
 }
 .trial-map .trial-node.done .trial-stars { background:#5d311d; border-radius:15px; padding:0 4px 3px; }
-@container (max-width:374px) {
-  .game-screen .trial-chip.special-goal::before { display:none; }
-  .game-screen .trial-chip.special-goal { padding-inline:.9cqw; letter-spacing:0; }
-}
 @media (max-height:680px) {
   .trial-panel { padding-block:15px; }
   .trial-panel h4 { margin:9px 0 5px; }
@@ -808,7 +782,7 @@ body::before { background: none; }
   position:absolute; inset:0 7% 0 30%; display:flex; justify-content:center; align-items:center; gap:2cqw; white-space:nowrap;
 }
 .stat-row .stat-chip .stat-label { font-size:clamp(9px,2.8cqw,16px); }
-.game-screen :is(.progress-section,.panel-tag,.special-goal:not(.lost),.pet-type,.round-reroll,.round-hint,.round-pill) {
+.game-screen :is(.panel-tag,.special-goal:not(.lost),.pet-type,.round-reroll,.round-hint,.round-pill) {
   border-image:url(assets/court/silk/tag.webp) 0 98 fill / 0 min(26%,var(--pill-h));
 }
 .game-top .icon-btn,.trial-map header button,.chapter-screen .icon-btn,.home-screen .home-settings {
@@ -873,10 +847,57 @@ body::before { background: none; }
   .deal-in .book-tray .book-card { animation-duration:.245s; }
   .deal-in .book-tray .book-card:nth-child(2) { animation-delay:46ms; }
   .deal-in .book-tray .book-card:nth-child(3) { animation-delay:92ms; }
-  .book-used .stat-chip.current .stat-value,.book-used .progress-track .changed {
+  .book-used .stat-chip.current .stat-value,.book-used .changed strong {
     animation:jade-pulse .32s ease-in-out;
   }
 }
 #loading-screen:not(.done) ~ * :is(.home-screen .mode-btn,.home-screen .logo-plaque,.deal-in .stat-row,.deal-in .book-card) {
   animation-play-state:paused;
+}
+
+/* Expand into the header space, keeping the portrait, 4×4 grid and hand anchored. */
+.game-screen .progress-section { margin-inline:2.4%; }
+.trial-board .stat-row { translate:0 -9cqw; }
+.trial-board .game-top { translate:0 -2cqw; }
+.objectives {
+  position:absolute; bottom:-6cqw; width:100%; height:28cqw; left:0;
+  background:transparent url(assets/court/objectives.webp) left center / 300% 100% no-repeat;
+  color:#fff1e7; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; padding:0 8.4%; border:0; box-shadow:none;
+  white-space:nowrap; text-shadow:0 1px 2px #220b29;
+}
+.objectives.classic { top:50%; translate:0 -50%; height:11cqw; background-size:300% 350%; background-position-x:50%; }
+.objective-row {
+  display:grid; width:100%; height:6.4cqw; align-items:center; text-align:left;
+  grid-template-columns:6cqw 12cqw 1fr 15cqw 5cqw; font-size:3.25cqw; font-weight:600;
+}
+.objective-row + .objective-row { border-top:1px solid #ebc59245; }
+.objective-row i,.objective-row.met em {
+  width:5.4cqw; aspect-ratio:1; background:url(assets/court/objectives.webp) 81.7% center / 1286.67% 109% no-repeat;
+}
+.objective-row.met i { background-position-x:73.17%; }
+.objective-row.met em { font-size:0; background-position-x:90.08%; width:4.6cqw; }
+.classic .objective-row { grid-template-columns:7cqw 20cqw 1fr 15cqw 5cqw; font-size:3.6cqw; }
+.classic .objective-row i { background-position-x:98.82%; width:6.4cqw; }
+.objective-row b { color:#ffe1a3; font-family:serif; text-align:center; border-right:1px solid #dbbd8560; }
+.objective-row span { padding-left:2cqw; }
+.objective-row strong,.objective-row em { text-align:center; font-style:normal; color:#ffdc95; }
+.objective-row.met strong { color:#adf3cf; }
+.objective-row.missed :is(strong,em) { color:#ffab99; }
+.pet-main-head button.page-hint { background:none; border:none; padding:0 2cqw; }
+@container (aspect-ratio > 1/2) {
+  .trial-board .game-top { translate:0 -4cqw; }
+  .trial-board .objectives { bottom:-4cqw; height:25cqw; }
+  .trial-board .stat-row { translate:0 -8cqw; }
+  .trial-board .objective-row { height:5.6cqw; }
+}
+@container (aspect-ratio >= 3/5) {
+  .trial-board .game-top { translate:0 -5cqw; }
+  .trial-board .stat-row { translate:0 -10cqw; }
+  .trial-board .objectives { bottom:0; height:22cqw; }
+  .trial-board .objective-row { height:5cqw; font-size:3cqw; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .deal-in .objective-row { animation:silk-arrive .3s ease-out calc(.08s + .07s * var(--row)) backwards; }
+  .book-used .changed.met i { animation:jade-pulse .42s ease-in-out; }
 }

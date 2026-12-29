@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { evaluate, validate, coreNames } = require('../config/goals');
+const { evaluate, validate, coreNames, objectiveRows } = require('../config/goals');
 const stages = require('../config/stages').data.challenge;
 const stage = stages[3];
 const initialCore = coreNames(stage);
@@ -57,4 +57,32 @@ test('清蓝进度按技能分格，复合目标按达标项分格', () => {
   assert.deepEqual(evaluate(stages[99], { pet }).meter, { label: '清蓝进度', value: 7, total: 9 });
   assert.deepEqual(evaluate(stage, { ...run, pet: pet.slice(0, 6) }).meter,
     { label: '必达条件', value: 1, total: 2 });
+});
+
+test('经典单行，挑战每关展示全部加星条件，最多三行', () => {
+  const classic = objectiveRows(null, 2, 4);
+  assert.equal(classic.length, 1);
+  assert.equal(classic[0].value, '2 / 4');
+  for (const s of stages) {
+    const verdict = evaluate(s, run);
+    const rows = objectiveRows(verdict);
+    assert.equal(rows.length, 1 + verdict.optional.length);
+    assert.ok(rows.length <= 3);
+    assert.equal(rows[0].done, verdict.won);
+  }
+  const legacy = objectiveRows(evaluate(stages[99], { pet: [{ tier: 'weak' }] }));
+  assert.equal(legacy[0].value, '剩 1 本');
+  assert.equal(legacy[1].title, '+2 星');
+  assert.match(objectiveRows(evaluate(stages[2], run))[0].body, /高级夜战/);
+});
+
+test('通关用书上限与加星用书条件各自更新，超出加星限制仍能过关', () => {
+  const rows = objectiveRows(evaluate(stage, run));
+  assert.deepEqual(rows.map(r => r.title), ['通关', '+1 星', '+1 星']);
+  assert.deepEqual(rows.map(r => r.done), [true, true, false]);
+  assert.equal(rows[0].value, '余 0 本');
+  assert.match(rows[0].body, /红书 6\/6 · 特殊 ≥ 1 ✓/);
+  assert.equal(rows[1].value, '现有 4 个');
+  assert.equal(rows[2].body, '7 本内通关');
+  assert.equal(rows[2].missed, true);
 });

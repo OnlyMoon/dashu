@@ -1,4 +1,5 @@
 {
+  "objectives": "assets/court/objectives.webp",
   "courtUI": "assets/court/court-ui.webp",
   "controls": "assets/moon/dialog-controls.webp",
   "trialSky": "assets/moon/trial-sky.webp",

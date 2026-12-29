@@ -1,0 +1,23 @@
+{
+  "frames": {
+    "panel.png": {
+      "x": 2,
+      "y": 2,
+      "w": 768,
+      "h": 192
+    },
+    "ribbon.png": {
+      "x": 774,
+      "y": 2,
+      "w": 768,
+      "h": 192
+    },
+    "states.png": {
+      "x": 1546,
+      "y": 2,
+      "w": 768,
+      "h": 192
+    }
+  },
+  "image": "objectives.webp"
+}

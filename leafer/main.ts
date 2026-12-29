@@ -6,7 +6,7 @@ import { MoonMenu } from './moon'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
-import { roles, classes, names, engine, Game, Mode, Move, Skill, stages, StoragePort } from './model'
+import { roles, classes, names, ObjectiveRow, Game, Mode, Move, Skill, stages, StoragePort } from './model'
 import { Brush, cell } from './draw'
 import { flight, timing, skills, success } from './effects'
 import { actions, victory, victoryScene } from './victory'
@@ -62,7 +62,7 @@ export async function launch(host: Host) {
   }
   const base = layer(),
     petals = layer(230, 95, 106, 100)
-  const counters = layer(0, 183, 390, 146)
+  const counters = layer(0, 160, 390, 184)
   const hand = layer(10, 628, 370, 136)
   const panel = layer(128, 334, 254, 262)
   const tiles = layer(),
@@ -86,7 +86,7 @@ export async function launch(host: Host) {
   let dealStart = homeStart,
     counterStart = homeStart,
     intro = true,
-    previousMeter = 0
+    previousRows: ObjectiveRow[] = []
   let homeAnimating = true,
     handAnimating = true,
     counterAnimating = true,
@@ -204,7 +204,7 @@ export async function launch(host: Host) {
     warningUntil = 0
     game.start(m, n)
     dealStart = counterStart = Date.now()
-    previousMeter = 0
+    previousRows = []
     intro = handAnimating = counterAnimating = true
     lastIdle = 0
     move = undefined
@@ -413,19 +413,22 @@ export async function launch(host: Host) {
       tileDirty = true
       panel.node.x = left + panel.x * scale
     }
-    if (game.run.mode === 'challenge' && ((y > 345 && y < 383 && x > 210) || (y > 272 && y < 320)))
+    if (
+      game.run.mode === 'challenge' &&
+      ((y > 345 && y < 383 && x > 210) || (x >= 15 && x <= 375 && y > 229 && y < 337))
+    )
       return openFromBoard('details')
     if (x > 5 && x < 129 && y > 350 && y < 521) return openFromBoard('spirits')
     if (y >= 630 && y <= 755 && x >= 16 && x < 375) {
       const i = Math.floor((x - 16) / 121)
       if ((x - 16) % 121 > 116) return
-      const before = game.trial?.meter.value ?? engine.redCount(game.run.pet)
+      const before = game.objectives
       move = game.play(i)
       if (move) {
         warningUntil = 0
         audio.play('card')
         started = Date.now()
-        previousMeter = before
+        previousRows = before
         intro = false
         dealStart = -Infinity
         counterStart = started
@@ -485,8 +488,8 @@ export async function launch(host: Host) {
       }
       if (dirty || counterAnimating) {
         const elapsed = menu ? Infinity : ageOf(counterStart)
-        paint(counters, (b) => b.counters(game, elapsed, previousMeter, intro))
-        counterAnimating = elapsed < 430
+        paint(counters, (b) => b.counters(game, elapsed, previousRows, intro))
+        counterAnimating = elapsed < 720
       }
     }
     if (dirty) {

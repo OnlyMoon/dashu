@@ -47,6 +47,41 @@
     return { required, optional, meter, limit, won, failed: !!reason, reason, stars, custom };
   }
 
+  // One pass for the mandatory conditions, then one line per independent bonus.
+  // A legacy perfect clear grants both bonus stars together.
+  function objectiveRows(verdict, red, total) {
+    if (!verdict) return [{
+      title: '通关条件', body: '全部技能变红', value: red + ' / ' + total, done: red === total, missed: false,
+    }];
+    const { required, optional, limit, custom, won } = verdict;
+    function detail(r) {
+      switch (r.type) {
+        case 'noBlue': return ['清除全部蓝书', '剩 ' + r.actual + ' 本'];
+        case 'maxBooksUsed': return [r.target + ' 本内通关', '已用 ' + r.actual + ' 本'];
+        case 'hasSkills': return [r.label, r.done ? '已持有' : '未集齐'];
+        case 'preserveInitialCore': return ['至少保留 ' + r.target + ' 个开局核心', '现有 ' + r.actual + ' 个'];
+        case 'preserveSpecials': return ['至少保留 ' + r.target + ' 个特殊技能', '现有 ' + r.actual + ' 个'];
+        default: return ['至少拥有 ' + r.target + ' 个高级技能', '现有 ' + r.actual + ' 个'];
+      }
+    }
+    const [label, progress] = detail(required[0]);
+    const body = required.length === 1 && !limit ? label : required.map(r => {
+      if (r.type === 'hasSkills') return r.label + (r.done ? ' ✓' : '');
+      if (r.type === 'highCount') return '红书 ' + r.actual + '/' + r.target;
+      if (r.type === 'preserveSpecials') return '特殊 ≥ ' + r.target + (r.done ? ' ✓' : ' ×');
+      return detail(r).join(' ');
+    }).join(' · ');
+    const value = limit ? '余 ' + Math.max(0, limit.target - limit.actual) + ' 本'
+      : required.length === 1 ? progress : '';
+    const rows = [{ title: '通关', body, value, done: won, missed: verdict.failed }];
+    for (const r of optional) {
+      const [body, value] = detail(r);
+      const missed = !r.done && ['preserveInitialCore', 'preserveSpecials', 'maxBooksUsed'].includes(r.type);
+      rows.push({ title: custom ? '+1 星' : '+2 星', body, value, done: r.done, missed });
+    }
+    return rows;
+  }
+
   function validate(stage) {
     const fail = msg => { throw new Error('挑战第' + stage.index + '关：' + msg); };
     const valid = n => Number.isInteger(n) && n > 0;
@@ -112,7 +147,7 @@
       unlocked: Math.min(total, Math.max(progress.unlocked, index + 1)) };
   }
 
-  const api = { evaluate, validate, coreNames, updateProgress };
+  const api = { objectiveRows, evaluate, validate, coreNames, updateProgress };
   if (node) module.exports = api;
   else root.TrialGoals = api;
 })(globalThis);

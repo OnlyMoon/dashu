@@ -109,6 +109,24 @@
         320
       ],
       "prompt": "Strict 2x2 equal grid transparent sprite sheet of FOUR distinct Chinese fantasy mobile game UI sprites on alpha transparency. Each centered in its own half-width square tile, clear 8% margin. TOP LEFT: exactly square avatar picture FRAME with softly ROUNDED CORNERS radius 17%, two narrow polished champagne-gold raised lines sandwiching an amethyst enamel rim, a very small pink cherry blossom on lower right corner, empty transparent opening taking up 88% of width and height. TOP RIGHT: matching exact same square rounded thin avatar picture FRAME selected state with bright luminous pale gold rim, small pink cherry blossom on bottom right. Both frames have LARGE CLEAR TRANSPARENT HOLES in center, no background and no portraits. BOTTOM LEFT: airy spray of five loose pastel pink cherry petals drifting diagonally on thin arc of gold fairy dust, horizontally oriented, no branch. BOTTOM RIGHT: loose constellation of six magical four-pointed gold shining star sparks, transparent. No shadows, no labels, no paper, no typography, no grid lines."
+    },
+    {
+      "id": "objectives",
+      "size": "1536x1024",
+      "grid": [
+        1,
+        3
+      ],
+      "names": [
+        "panel",
+        "ribbon",
+        "states"
+      ],
+      "prompt": "Production transparent sprite atlas for an exquisite Chinese fantasy xianxia anime mobile game. Landscape 3:2 image divided into THREE equal invisible horizontal rows with generous transparent margins. All sprites isolated and fully visible. Top third: one 4:1 ratio wide horizontal rectangular objective panel, almost square corners with tiny beveled chamfers, thin elegant champagne gold rim, opaque midnight plum purple lacquer with very subtle silk grain. Minimal fine stylized gold auspicious cloud wisps just in extreme corners, tiny lilac diamond gemstone at middle of each side edge. Large empty dark flat center for text, NO internal lines. Middle third: one matching even thinner 7:1 horizontal compact rectangular plaque in same style, same width. Bottom third: a single row of FOUR independent small enamel status icons spaced evenly at 12.5%, 37.5%, 62.5%, 87.5% across canvas: (1) a brilliant filled gold five pointed star, (2) identical hollow star dark violet inside with silver lavender trim, (3) jade green medallion with a bold ivory check mark, (4) bright red spell book with gold corners. All four same visual size. Minimal and restrained elegant premium game artwork, polished soft glints. No typography, no labels, no text, no numbers, no characters, no flowers, no grid lines, no scenery or background.",
+      "target": [
+        768,
+        192
+      ]
     }
   ]
 }

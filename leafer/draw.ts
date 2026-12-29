@@ -1,3 +1,5 @@
+import { drawObjectives } from './objectives'
+import type { ObjectiveRow } from './model'
 import { enter, phase } from './ui-motion'
 import { court, script, ornament } from './dialogs'
 import { data, engine, Game, names, roles, Spirit, rules, Skill } from './model'
@@ -124,15 +126,12 @@ export class Brush {
       this.c.restore()
     })
   }
-  counters(game: Game, age: number, previous: number, intro: boolean) {
+  counters(game: Game, age: number, previous: ObjectiveRow[], intro: boolean) {
     const r = game.run,
-      s = game.stage,
-      trial = game.trial,
       c = this.c
-    const total = trial?.meter.total ?? s.n,
-      red = trial?.meter.value ?? engine.redCount(r.pet)
     c.save()
-    if (intro) enter(c, 195, 235, phase(age, 0, 320), -12)
+    if (r.mode === 'challenge') c.translate(0, -35)
+    if (intro) enter(c, 195, 235, phase(age, 0, 320), -9)
     court(this, 'best', 108, 235, 172, 59)
     court(this, 'current', 283, 235, 172, 59)
     for (const x of [78, 253]) {
@@ -147,41 +146,10 @@ export class Brush {
       this.text(x === 78 ? (game.best ?? '—') : r.usedBooks, x + 76, 236, 18, '#ffe3a1', 'center', 38)
       c.restore()
     }
-    court(this, 'tag', 195, 296, 360, 51)
-    this.text(trial?.meter.label ?? (s.n === 4 ? '四红进度' : '全红进度'), 78, 296, 12)
-    this.text(red + '/' + total, 321, 296, 13)
-    const size = Math.min(17, 185 / total - 2)
-    const pitch = Math.min(size + 7, 185 / total)
-    c.save()
-    const gem = c.createLinearGradient(0, 296 - size / 2, 0, 296 + size / 2)
-    gem.addColorStop(0, '#fff6cf')
-    gem.addColorStop(0.45, '#ffcf6b')
-    gem.addColorStop(1, '#e77a28')
-    c.lineWidth = 1
-    for (let i = 0; i < total; i++) {
-      const x = 201 + (i - (total - 1) / 2) * pitch
-      const changed = i >= Math.min(previous, red) && i < Math.max(previous, red)
-      const pulse = changed ? Math.sin(Math.PI * phase(age, 75, 350)) : 0
-      if (pulse) {
-        c.save()
-        c.globalAlpha *= pulse * 0.85
-        this.img('impact_flash', x, 296, 42, 45)
-        c.restore()
-      }
-      this.iconPath(x, 296, size * (1 + 0.22 * pulse))
-      c.fillStyle = i < red ? gem : '#261733'
-      c.strokeStyle = i < red ? '#fff0b3' : '#b48887'
-      c.fill()
-      c.stroke()
-      if (i < red) ornament(this, 'sparkles.png', x, 296, size)
-    }
     c.restore()
-
-    c.restore()
+    drawObjectives(this, game.objectives, previous, age, intro, r.mode === 'classic')
   }
   skillPanel(game: Game) {
-    const { run: r, stage: s } = game,
-      classic = r.mode === 'classic'
     // Sample only the plain lacquer. Keep ornamentation outside the skill grid.
     const c = this.c
     c.save()
@@ -196,23 +164,7 @@ export class Brush {
     c.restore()
 
     this.text('打书台', 192, 369, 10, '#ffe2a3')
-    if (classic) this.text('4×4 技能格', 310, 369, 10)
-    else {
-      const v = game.trial!
-      const short: Record<string, string> = {
-        highCount: '红',
-        noBlue: '蓝',
-        hasSkills: '指定',
-        preserveSpecials: '特',
-        preserveInitialCore: '核',
-        maxBooksUsed: '用',
-      }
-      const parts = (v.custom ? v.required : v.required.concat(v.optional)).map((row) =>
-        row.type === 'noBlue' ? '余蓝' + row.actual : short[row.type] + row.actual + '/' + row.target,
-      )
-      if (v.limit) parts.push('余' + (v.limit.target - r.usedBooks) + '本')
-      this.text(parts.join(' · ') + ' ›', 278, 369, 11, '#ffdf92', 'center', 143)
-    }
+    this.text(game.run.mode === 'classic' ? '4×4 技能格' : '条件详情  ›', 310, 369, 11)
   }
   slots() {
     const c = this.c
