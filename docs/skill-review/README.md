@@ -1,5 +1,7 @@
 # 初版技能图义校对
 
+[下载单文件校对网页](https://github.com/OnlyMoon/dashu/raw/refs/heads/feat/leafer-game/docs/skill-review/review.html) · 下载后用浏览器打开，或运行本地服务后访问 `/docs/skill-review/review.html`。填写进度保存在当前浏览器，可导出 JSON 备份或复制文字。
+
 依据 [483fdb2 的技能资料](https://github.com/OnlyMoon/dashu/blob/483fdb2/generated/cbg-skills.js) 中的 170 枚 40×40 原图，按原始顺序从 001 编号。每组五枚，图中从左到右对应下表从上到下。
 
 [下载可填写的 Excel](review.xlsx) · 绿色列可写纠正。也可直接回复编号和图义，例如「004 和 065，斜线是剑，弧线是两次挥砍」。
