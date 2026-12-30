@@ -8,8 +8,8 @@ import { MoonMenu } from './moon'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
-import { roles, unlockStage, classes, names, ObjectiveRow, Game, Mode, Move, Skill, stages, StoragePort } from './model'
-import { Brush, cell } from './draw'
+import { roles, unlockStage, classes, names, ObjectiveRow, Game, Mode, Move, stages, StoragePort } from './model'
+import { Brush } from './draw'
 import { flight, timing, skills, success } from './effects'
 import { actions, victory, victoryScene } from './victory'
 import { load } from './assets'
@@ -35,7 +35,6 @@ type Menu =
   | 'preview'
   | 'details'
   | 'failure'
-  | 'info'
   | 'restart'
   | 'leave'
   | 'clear'
@@ -84,8 +83,7 @@ export async function launch(host: Host) {
     tileDirty = true,
     hint = 0,
     lastIdle = 0
-  let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : game.trial?.failed ? 'failure' : '',
-    info: Skill | undefined
+  let menu: Menu = game.atHome ? 'home' : game.won ? 'victory' : game.trial?.failed ? 'failure' : ''
   const album = new Album()
   const inertia = new Inertia()
   let fromCodex = false
@@ -430,21 +428,6 @@ export async function launch(host: Host) {
       }
       item('erase.png', '清除本地数据', () => open('clear'))
       button(game.atHome ? '返回主页' : '继续游戏', 195, top + h - 66, 207, done, true)
-    } else if (menu === 'info' && info) {
-      const lines = (info.description || '暂无技能说明').match(/.{1,16}/gu) || []
-      const h = 310 + lines.length * 25
-      const top = panelHeading(b, info.name, h, back, buttons)
-      b.icon(info, 195, top + 131, 69)
-      script(
-        b,
-        info.tier === 'sp' ? '特殊技能' : info.tier === 'high' ? '高级技能' : '低级技能',
-        195,
-        top + 190,
-        14,
-        '#95587d',
-      )
-      lines.forEach((line, i) => script(b, line, 195, top + 222 + 25 * i, 15, '#64384b', 266))
-      button('知道了', 195, top + h - 57, 174, back, true)
     }
   }
   let pressed = ''
@@ -527,10 +510,6 @@ export async function launch(host: Host) {
       dirty = true
     } else if (y > 105 && y < 176 && x < 68) openFromBoard('leave')
     else if (y > 105 && y < 176 && x > 320) openFromBoard('settings')
-    else {
-      info = game.run.pet.find((s, i) => Math.abs(cell(i).x - x) < 24 && Math.abs(cell(i).y - y) < 22)
-      if (info) openFromBoard('info')
-    }
   }
   let drag: number | undefined
   let factor = 1

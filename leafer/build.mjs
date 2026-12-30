@@ -1,5 +1,6 @@
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import skillData from '../generated/cbg-skills.js'
 import { mkdir, readFile, writeFile, rm, readdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import paths from './paths.json' with { type: 'json' }
@@ -11,7 +12,7 @@ const budget = 4_000_000
 const assets = {}
 for (const [key, src] of Object.entries(paths)) {
   const input = await readFile(src)
-  const packed = await sharp(input).webp({ quality: 70, alphaQuality: 85, effort: 4 }).toBuffer()
+  const packed = await sharp(input).webp({ quality: key === 'atlas' ? 82 : 70, alphaQuality: 85, effort: 4 }).toBuffer()
   const smaller = packed.length < input.length
   assets[key] = { path: smaller ? src.replace(/\.png$/, '.webp') : src, data: smaller ? packed : input }
 }
@@ -44,6 +45,15 @@ for (const platform of ['web', 'wx', 'tt']) {
     plugins: [{
       name: 'packed-assets',
       setup(builder) {
+        // Skill names and rule metadata are shared. The legacy HTML alone uses descriptions.
+        builder.onLoad({ filter: /[/\\]generated[/\\]cbg-skills\.js$/ }, () => ({
+          loader: 'json',
+          contents: JSON.stringify({
+            ...skillData,
+            iconAtlas: { ...skillData.iconAtlas, url: manifest.atlas },
+            skills: skillData.skills.map(({ description, ...skill }) => skill),
+          }),
+        }))
         builder.onLoad({ filter: /[/\\]paths\.json$/ }, () => ({
           contents: JSON.stringify(manifest), loader: 'json',
         }))

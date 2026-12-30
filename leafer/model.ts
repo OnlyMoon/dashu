@@ -49,7 +49,6 @@ export type Skill = {
   tier: string
   main?: boolean
   enteredRound?: number
-  description?: string
   category?: string
 }
 type Run = {
