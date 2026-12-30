@@ -1,7 +1,7 @@
 import { enter, phase, motes, glint } from './ui-motion'
 import { court, control, ornament } from './dialogs'
 import type { Brush } from './draw'
-import { Game, stages, names, classes, roles } from './model'
+import { Game, stages, names, classes, roles, unlockStage } from './model'
 import { spirit } from './spirits'
 import { portrait } from './victory-layers'
 import { shadePortrait } from './victory'
@@ -10,9 +10,6 @@ const types = ['全部', '攻击型', '法术型', '肉盾型']
 const pets = [
   ...roles.map((role) => ({ name: names[role], type: classes[role] })),
   { name: '紫绫', type: 2 },
-  { name: '玄甲龟灵', type: 3 },
-  { name: '白泽神兽', type: 3 },
-  { name: '朱雀', type: 1 },
 ]
 const gold = '#ffe4a2'
 type Hit = { x: number; y: number; w: number; h: number; action: () => void }
@@ -35,7 +32,9 @@ export class MoonMenu {
     private go: Go,
     private refresh: () => void,
   ) {}
-  private choose(index: number) {
+  private choose(game: Game, index: number) {
+    if (!game.hasSpirit(roles[index])) return
+    game.selectSpirit(roles[index])
     this.selected = index
     this.notice = ''
     this.refresh()
@@ -142,7 +141,7 @@ export class MoonMenu {
       c.restore()
     }
     function sprite(
-      key: 'ornaments' | 'cards',
+      key: 'ornaments',
       u: number,
       v: number,
       w: number,
@@ -153,7 +152,7 @@ export class MoonMenu {
       dh: number,
     ) {
       const img = b.images[key],
-        k = img.width / (key === 'cards' ? 1448 : 1254)
+        k = img.width / 1254
       c.drawImage(img, u * k, v * k, w * k, h * k, x - dw / 2, y - dh / 2, dw, dh)
     }
     function box(x: number, y: number, w: number, h: number, r: number, fill: string, line = '', stroke = 1) {
@@ -200,7 +199,12 @@ export class MoonMenu {
       c.restore()
     }
     const pet = pets[this.selected]
-    const cycle = (dir: number) => this.choose((this.selected + dir + roles.length) % roles.length)
+    const available = roles.filter(id => game.hasSpirit(id))
+    const active = available.indexOf(roles[this.selected])
+    const cycle = (dir: number) => {
+      const next = available[(active + dir + available.length) % available.length]
+      this.choose(game, roles.indexOf(next))
+    }
     const notice = (msg: string) => {
       this.notice = msg
       this.refresh()
@@ -264,15 +268,15 @@ export class MoonMenu {
       c.restore()
       badge(295, 821 * s, 126, 28, pet.type)
       c.restore()
-      for (const sign of [-1, 1]) {
+      if (available.length > 1) for (const sign of [-1, 1]) {
         const x = 289 + sign * 171
         arrow(x, 789 * s, sign)
         hit(x, 789 * s, 86, 90, () => cycle(sign))
       }
-      roles.forEach((_, i) => {
-        const x = 296 + (i - (roles.length - 1) / 2) * 22
-        dot(x, 867 * s, 6, this.selected === i ? '#ffda89' : '#d6c5e448')
-        hit(x, 867 * s, 22, 38, () => this.choose(i))
+      if (available.length > 1) available.forEach((id, i) => {
+        const x = 296 + (i - (available.length - 1) / 2) * 22
+        dot(x, 867 * s, 6, active === i ? '#ffda89' : '#d6c5e448')
+        hit(x, 867 * s, 22, 38, () => this.choose(game, roles.indexOf(id)))
       })
       ;(['classic', 'challenge'] as const).forEach((mode, i) => {
         const y = (983 + 132 * i) * s
@@ -284,10 +288,10 @@ export class MoonMenu {
           mode === 'classic' &&
           stages.classic.every((stage: { index: number }) => game.progress.classic[stage.index])
         const sub = i
-          ? '7–16 技能 · ' + stages.challenge.length + ' 关'
+          ? '第 ' + game.unlocked(mode) + ' 关 · 7–16 技能'
           : classicDone
             ? '已通关 ' + stages.classic.length + ' 关 · 点击重玩'
-            : '第 ' + game.unlocked(mode) + ' 关 · 共 ' + stages.classic.length + ' 关'
+            : '第 ' + game.unlocked(mode) + ' 关 · 4–10 技能'
         text(sub, 263, y + 29 * s, 20, '#fff2d7', 252)
         glint(b, 296, y - 48 * s, 392, phase(age, 430 + i * 140, 460))
         c.restore()
@@ -329,7 +333,8 @@ export class MoonMenu {
         const x = 45 + i * 75 - this.scroll
         if (x <= -30 || x >= 420) return
         const special = i === roles.length
-        const locked = i >= roles.length && !(special && hasFox)
+        const locked = special ? !hasFox : !game.hasSpirit(roles[i])
+        const condition = special ? '基础成就' : '经典第' + unlockStage[roles[i]] + '关'
         c.save()
         if (i === this.selected) {
           c.shadowColor = '#ffb151'
@@ -342,36 +347,22 @@ export class MoonMenu {
           c.save()
           box(x - 31, y - 31, 62, 62, 11, '#2b1943')
           c.clip()
-          if (special) b.img('ziling', x, y + 15, 74, 99)
-          else {
-            const card = [4, 7, 9][i - roles.length - 1]
-            sprite(
-              'cards',
-              [33, 386, 736, 1086][card % 4],
-              [27, 376, 725][Math.floor(card / 4)],
-              326,
-              329,
-              x,
-              y,
-              65,
-              65,
-            )
-          }
-          if (locked) {
-            c.fillStyle = '#1e133b93'
-            c.fillRect(x - 33, y - 33, 66, 66)
-          }
+          b.img('ziling', x, y + 15, 74, 99)
           c.restore()
           ornament(b, 'portrait.png', x, y, 83)
-          if (locked) control(b, 'lock.png', x, y, 33)
+        }
+        if (locked) {
+          box(x - 32, y - 32, 64, 64, 11, '#160e2b99')
+          control(b, 'lock.png', x, y - 6, 29)
+          text(condition, x, y + 20, 10, gold, 59)
         }
         text(entry.name, x, y + 45, 12, i === this.selected ? gold : '#f2e6f4', 72)
         c.restore()
         hit(x, y + 9, 74, 94, () => {
-          if (locked) return notice(special ? '集齐灵契仙录全部成就后解锁' : entry.name + '尚未解锁')
+          if (locked) return notice(special ? '集齐24项基础成就后解锁' : '通关' + condition + '解锁' + entry.name)
           if (special) return this.go('ziling')
           this.pan(x - Math.max(45, Math.min(345, x)))
-          this.choose(i)
+          this.choose(game, i)
         })
       })
       box(144, H - 34, 102, 3, 1.5, '#d5b1ea44')

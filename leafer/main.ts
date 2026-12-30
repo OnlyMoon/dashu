@@ -8,7 +8,7 @@ import { MoonMenu } from './moon'
 import { victoryIdle } from './victory-idle'
 import { shake } from './shake'
 import { Leafer, Canvas, PointerEvent } from 'leafer-game'
-import { roles, classes, names, ObjectiveRow, Game, Mode, Move, Skill, stages, StoragePort } from './model'
+import { roles, unlockStage, classes, names, ObjectiveRow, Game, Mode, Move, Skill, stages, StoragePort } from './model'
 import { Brush, cell } from './draw'
 import { flight, timing, skills, success } from './effects'
 import { actions, victory, victoryScene } from './victory'
@@ -145,6 +145,7 @@ export async function launch(host: Host) {
         }, 1500)
     },
   )
+  moon.selected = roles.indexOf(game.spirit)
   function resize() {
     const s = host.size()
     scene.resize({ width: s.width, height: s.height })
@@ -198,6 +199,7 @@ export async function launch(host: Host) {
   function open(next: Menu) {
     inertia.stop()
     if (next === 'home') {
+      moon.selected = roles.indexOf(game.spirit)
       game.atHome = true
       game.persist()
     }
@@ -351,7 +353,7 @@ export async function launch(host: Host) {
             return
           }
           if (reset) {
-            game.progress = { classic: {}, challenge: {}, sound: true }
+            game.progress = { classic: {}, challenge: {}, sound: true, spirit: 'cat' }
             audio.setEnabled(true)
             start('classic', 1)
           } else start(r.mode, r.stageIndex)
@@ -364,9 +366,14 @@ export async function launch(host: Host) {
       for (const [i, id] of roles.entries()) {
         const x = 99 + (i % 3) * 96,
           y = top + 150 + Math.floor(i / 3) * 120
-        const selected = progress.spirit === id
+        const selected = game.spirit === id
         b.avatar(id, x, y, 66, true, selected)
         script(b, names[id], x, y + 48, 15, selected ? '#953a79' : '#603141')
+        if (!game.hasSpirit(id)) {
+          control(b, 'lock.png', x, y, 36)
+          script(b, '经典第' + unlockStage[id] + '关解锁', x, y + 67, 11, '#945c5e')
+          continue
+        }
         script(b, ['物理型', '法术型', '肉盾型'][classes[id] - 1], x, y + 67, 12, '#945c5e')
         if (selected) control(b, 'selected.png', x + 27, y - 21, 28)
         buttons.push({
@@ -375,14 +382,13 @@ export async function launch(host: Host) {
           w: 96,
           h: 116,
           action: () => {
-            game.progress.spirit = id
-            game.persist()
+            game.selectSpirit(id)
             lastIdle = 0
             back()
           },
         })
       }
-      button((game.progress.spirit ? '' : '✓  ') + '随机 · 灵猫或神凰', 195, top + 391, 228, () => {
+      if (game.hasSpirit('phoenix')) button((game.progress.spirit ? '' : '✓  ') + '随机 · 灵猫或神凰', 195, top + 391, 228, () => {
         delete game.progress.spirit
         game.persist()
         lastIdle = 0

@@ -22,11 +22,6 @@ if (!globalThis.AudioContext && api.createWebAudioContext) {
 }
 const eventer = { receiveEvent: (_: unknown) => {} }
 async function boot() {
-  if (api.loadSubpackage) {
-    await new Promise<void>((resolve, reject) => {
-      api.loadSubpackage({ name: 'moon', success: () => resolve(), fail: reject })
-    })
-  }
   return launch({
     view,
     eventer,

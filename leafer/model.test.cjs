@@ -37,11 +37,17 @@ test('经典第一关必顶两蓝，按引擎排序，保存并恢复', () => {
   won.start('classic', 3)
   assert.equal(won.stage.index, 1)
 })
-test('全部关卡的开局、抽书、结算和恢复', () => {
+test('原关卡、扩展周期和末章的开局、抽书、结算和恢复', () => {
   const store = memory(),
     game = new Game(store)
   for (const mode of ['classic', 'challenge']) {
+    assert.equal(stages[mode].length, 3000)
+    // Exercise every original stage and each extension pattern, then the final chapter.
     for (const stage of stages[mode]) {
+      if (stage.index > 150 && stage.index <= 2990) {
+        game.progress[mode][stage.index] = { bestBooks: 10, perfect: false, perfectBestBooks: null }
+        continue
+      }
       game.start(mode, stage.index)
       assert.equal(game.stage, stage)
       assert.equal(game.run.pet.length, stage.n)
@@ -82,32 +88,53 @@ test('覆盖只震技能格，三连起独立叠加打书台横震，逐段匹�
   assert.deepEqual(shake(441, 421, 3), shake(-1, -1, 0))
 })
 
-test('灵猫和神凰按局随机，手选、刷新和通关不重抽，流派独立', () => {
+test('新号仅猫灵，旧存档和随机模式都不能绕过经典通关要求', () => {
   const store = memory()
-  const rolls = [0.499, 0.5]
-  const game = new Game(store, () => rolls.shift())
+  const game = new Game(store, () => 0.99)
+  assert.deepEqual(roles.filter(id => game.hasSpirit(id)), ['cat'])
+  game.selectSpirit('fox')
   assert.equal(game.spirit, 'cat')
-  const original = JSON.stringify(game.run)
-  for (const id of roles) {
-    game.progress.spirit = id
-    game.persist()
-    assert.equal(new Game(store).spirit, id)
-    assert.equal(JSON.stringify(game.run), original)
+  const old = JSON.parse(store.read())
+  old.progress.spirit = 'dragon'
+  old.randomSpirit = 'phoenix'
+  old.progress.challenge[3] = { stars: 3 }
+  store.write(JSON.stringify(old))
+  const resumed = new Game(store, () => 0.99)
+  assert.equal(resumed.spirit, 'cat')
+  assert.equal(resumed.hasSpirit('fox'), false)
+  delete resumed.progress.spirit
+  assert.equal(resumed.spirit, 'cat')
+})
+
+test('经典里程碑首次通关解锁，重玩不重复提示，外观跨局保存', () => {
+  const store = memory()
+  const game = new Game(store, () => 0.9)
+  const gates = [0, 3, 15, 40, 100, 200]
+  for (let n = 1; n <= 200; n++) {
+    game.start('classic', n)
+    assert.equal(game.newlyUnlocked, undefined)
+    assert.deepEqual(roles.filter(id => game.hasSpirit(id)), roles.filter((_, i) => gates[i] < n))
+    for (let i = 0; !game.won && i < 1000; i++) game.play(0)
+    assert.ok(game.won)
+    const id = roles[gates.indexOf(n)]
+    assert.equal(game.newlyUnlocked, id)
+    if (id) {
+      const original = JSON.stringify(game.run)
+      game.selectSpirit(id)
+      assert.equal(new Game(store).spirit, id)
+      assert.equal(JSON.stringify(game.run), original)
+    }
   }
+  game.start('classic', 3)
+  assert.equal(game.spirit, 'rabbit')
+  for (let i = 0; !game.won && i < 1000; i++) game.play(0)
+  assert.ok(game.won)
+  assert.equal(game.newlyUnlocked, undefined)
   delete game.progress.spirit
-  game.play(0)
-  game.play(1)
-  assert.equal(new Game(store, () => 0.9).spirit, 'cat')
   game.start('classic', 2)
   assert.equal(game.run.attackType, 'spell')
   assert.equal(game.spirit, 'phoenix')
   assert.equal(new Game(store, () => 0).spirit, 'phoenix')
-  assert.equal(rolls.length, 0)
-  const old = JSON.parse(store.read())
-  delete old.randomSpirit
-  store.write(JSON.stringify(old))
-  assert.equal(new Game(store, () => 0).spirit, 'cat')
-  assert.equal(new Game(store, () => 1).spirit, 'cat')
 })
 
 test('首次进入主页，已开局存档直接续玩', () => {
@@ -119,7 +146,7 @@ test('首次进入主页，已开局存档直接续玩', () => {
   game.play(0)
   const resumed = new Game(store, () => 0, true)
   assert.equal(resumed.atHome, false)
-  assert.equal(resumed.spirit, 'phoenix')
+  assert.equal(resumed.spirit, 'cat')
   assert.equal(resumed.run.usedBooks, 1)
 })
 
@@ -134,7 +161,7 @@ test('主页和图鉴共用浏览选择，横滑、锁定及返回不影响对�
   )
   const store = memory()
   const game = new Game(store, () => 0.9)
-  const saved = store.read()
+  const saved = JSON.stringify(game.run)
   const gradient = { addColorStop() {} }
   const c = new Proxy({ globalAlpha: 1 }, { get: (o, k) => o[k] ?? (() => gradient) })
   const brush = {
@@ -155,18 +182,20 @@ test('主页和图鉴共用浏览选择，横滑、锁定及返回不影响对�
     assert.ok(btn)
     btn.action()
   }
+  tap(true, 120, 731)
+  assert.match(menu.notice, /经典第3关/)
+  assert.equal(menu.selected, 0)
+  for (let i = 1; i <= 200; i++) game.progress.classic[i] = { bestBooks: 6 }
   tap(false, 460, 789)
   assert.equal(menu.selected, 1)
   tap(false, 63, 252)
   tap(true, 270, 731)
   assert.equal(menu.selected, 3)
   menu.pan(1000)
-  tap(true, 120, 731)
+  tap(true, 345, 731)
   assert.match(menu.notice, /集齐/)
-  tap(true, 270, 731)
-  assert.match(menu.notice, /尚未解锁/)
   assert.equal(menu.selected, 3)
-  tap(true, 45, 731)
+  tap(true, 270, 731)
   assert.equal(menu.selected, 5)
   menu.pan(-1000)
   tap(true, 120, 567, 680)
@@ -176,7 +205,8 @@ test('主页和图鉴共用浏览选择，横滑、锁定及返回不影响对�
   tap(false, 296, 983)
   tap(false, 296, 1115)
   assert.deepEqual(targets, ['codex', 'home', 'album', 'classic', 'challenge'])
-  assert.equal(store.read(), saved)
+  assert.equal(JSON.stringify(game.run), saved)
+  assert.equal(new Game(store).spirit, 'fox')
 })
 
 const idleOut = join(__dirname, 'dist', 'idle.cjs')
@@ -400,7 +430,7 @@ test('最后一项自动解锁，刷新保留，不能选择限定图鉴出战',
   const store = memory()
   const g = new Game(store)
   for (const mode of ['challenge', 'classic']) {
-    for (const s of stages[mode]) g.progress[mode][s.index] = { bestBooks: 5, perfect: true, stars: 3 }
+    for (const s of stages[mode].slice(0, 100)) g.progress[mode][s.index] = { bestBooks: 5, perfect: true, stars: 3 }
   }
   g.progress.ledger = {
     books: 999,
@@ -491,4 +521,33 @@ test('图鉴与成就惯性随速度衰减，帧率不改变距离，按住和�
   assert.ok(motion.step(40) > motion.step(60))
   motion.begin(65)
   assert.equal(motion.step(80), 0)
+})
+
+test('300 章关号连续，经典与挑战长线里程碑独立，清档回到仅猫灵', () => {
+  const path = join(__dirname, 'dist', 'milestones.cjs')
+  buildSync({ entryPoints: [join(__dirname, 'achievements.ts')], bundle: true, platform: 'node', outfile: path })
+  const { milestones } = require(path)
+  assert.equal(stages.challengeChapters.length, 300)
+  for (const [i, chapter] of stages.challengeChapters.entries()) {
+    assert.equal(chapter.firstIndex, 10 * i + 1)
+    assert.equal(chapter.lastIndex, 10 * i + 10)
+    assert.equal(chapter.stages.length, 10)
+    assert.ok(chapter.stages.every(s => s.n > s.coreHigh + s.specials && s.n <= 16))
+  }
+  const store = memory()
+  const game = new Game(store)
+  for (const mode of ['classic', 'challenge']) {
+    const record = { bestBooks: 12, perfect: false, stars: 1 }
+    for (let i = 1; i <= (mode === 'classic' ? 2000 : 1000); i++) game.progress[mode][i] = record
+  }
+  game.persist()
+  const resumed = new Game(store)
+  assert.equal(resumed.unlocked('classic'), 2001)
+  assert.equal(resumed.unlocked('challenge'), 1001)
+  assert.deepEqual(milestones(resumed.progress).map(a => a.done), [true,true,true,true,true,false,false,false])
+  assert.equal(resumed.achievements.length, 24)
+  resumed.progress = { classic: {}, challenge: {}, sound: true }
+  resumed.start('classic', 1)
+  const fresh = new Game(store)
+  assert.deepEqual(roles.filter(id => fresh.hasSpirit(id)), ['cat'])
 })

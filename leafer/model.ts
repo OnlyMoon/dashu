@@ -2,7 +2,19 @@ import { achievements, migrate, recordBook, Ledger } from './achievements'
 declare function require(path: string): any
 export const data = require('../generated/cbg-skills.js')
 export const rules = require('../config/rules.js')
-export const stages = require('../config/stages.js').data
+// Keep the original web game's configuration intact. Extend the Leafer campaign
+// in complete ten-stage chapters, without repeating tutorial guarantees.
+const stageSource = require('../config/stages.js')
+const campaignLength = 3000
+const classicLevels = [...stageSource.config.classicLevels]
+const challengeChapters = [...stageSource.config.challengeChapters]
+while (classicLevels.length < campaignLength) {
+  classicLevels.push(8 + Math.floor(classicLevels.length / 5) % 3)
+}
+while (challengeChapters.length < campaignLength / 10) {
+  challengeChapters.push(stageSource.config.challengeChapters[5 + challengeChapters.length % 5])
+}
+export const stages = stageSource.buildStageData({ classicLevels, challengeChapters })
 const goals = require('../config/goals.js')
 export type ObjectiveRow = { title: string; body: string; value: string; done: boolean; missed: boolean }
 export type GoalRow = { type: string; label: string; actual: number; target: number; done: boolean }
@@ -57,6 +69,9 @@ type Run = {
 type RecordData = { stars?: number; bestBooks: number; perfect: boolean; perfectBestBooks: number | null }
 export const roles = ['cat', 'fox', 'phoenix', 'deer', 'dragon', 'rabbit'] as const
 export type Spirit = (typeof roles)[number]
+export const unlockStage: Record<Spirit, number> = {
+  cat: 0, fox: 3, phoenix: 15, deer: 40, dragon: 100, rabbit: 200,
+}
 export const classes: Record<Spirit, 1 | 2 | 3> = {
   cat: 1,
   fox: 2,
@@ -85,8 +100,9 @@ export interface StoragePort {
 const getStage = (mode: Mode, index: number) => stages[mode][index - 1]
 export class Game {
   run!: Run
-  progress: Progress = { classic: {}, challenge: {}, sound: true }
+  progress: Progress = { classic: {}, challenge: {}, sound: true, spirit: 'cat' }
   atHome = false
+  newlyUnlocked?: Spirit
   private randomSpirit: 'cat' | 'phoenix' = 'cat'
   constructor(
     private store: StoragePort,
@@ -97,6 +113,7 @@ export class Game {
       const saved = store.read()
       const raw = JSON.parse(saved || '{}')
       if (raw.progress?.classic && raw.progress?.challenge) this.progress = raw.progress
+      if (this.progress.spirit && !this.hasSpirit(this.progress.spirit)) this.progress.spirit = 'cat'
       for (const clear of Object.values(this.progress.challenge)) {
         clear.stars ??= clear.perfect ? 3 : 1
       }
@@ -104,7 +121,7 @@ export class Game {
       const run = save.normalize(raw.run, { skills, engine, getStage, rules })
       if (run) {
         this.run = run
-        if (raw.randomSpirit === 'cat' || raw.randomSpirit === 'phoenix') this.randomSpirit = raw.randomSpirit
+        if (raw.randomSpirit === 'cat' || raw.randomSpirit === 'phoenix') this.randomSpirit = this.hasSpirit(raw.randomSpirit) ? raw.randomSpirit : 'cat'
         else {
           this.rollSpirit()
           this.persist()
@@ -118,12 +135,21 @@ export class Game {
     }
     this.start('classic', this.unlocked('classic'), this.atHome)
   }
+  hasSpirit(id: Spirit) {
+    return roles.includes(id) && (id === 'cat' || !!this.progress.classic[unlockStage[id]])
+  }
+  selectSpirit(id: Spirit) {
+    if (!this.hasSpirit(id)) return
+    this.progress.spirit = id
+    this.persist()
+  }
   private rollSpirit() {
-    this.randomSpirit = this.cosmeticRandom() < 0.5 ? 'cat' : 'phoenix'
+    this.randomSpirit = !this.hasSpirit('phoenix') || this.cosmeticRandom() < 0.5 ? 'cat' : 'phoenix'
   }
   get spirit(): Spirit {
     const s = this.progress.spirit
-    return s && roles.includes(s) ? s : this.randomSpirit
+    if (s) return this.hasSpirit(s) ? s : 'cat'
+    return this.hasSpirit(this.randomSpirit) ? this.randomSpirit : 'cat'
   }
   get stage() {
     return getStage(this.run.mode, this.run.stageIndex)
@@ -196,6 +222,7 @@ export class Game {
             coreHigh: stage.coreHigh,
             attackType,
           })
+    this.newlyUnlocked = undefined
     if (!home) this.rollSpirit()
     this.atHome = home
     this.run = {
@@ -214,7 +241,7 @@ export class Game {
     this.persist()
   }
   get achievements() {
-    return achievements(this.progress, stages.challenge.length)
+    return achievements(this.progress)
   }
   get ziling() {
     return this.achievements.every((a) => a.done)
@@ -254,6 +281,7 @@ export class Game {
     if (win && !trial) {
       const records = this.progress[r.mode],
         prev = records[r.stageIndex]
+      if (!prev) this.newlyUnlocked = roles.find(id => unlockStage[id] === r.stageIndex)
       records[r.stageIndex] = {
         bestBooks: Math.min(prev?.bestBooks ?? Infinity, r.usedBooks),
         perfect: this.perfect || !!prev?.perfect,

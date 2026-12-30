@@ -94,7 +94,7 @@ export class Brush {
       classic = r.mode === 'classic'
     court(this, 'back', 40, 137, 35)
     court(this, 'gear', 351, 144, 35)
-    script(this, (classic ? '经典' : '挑战') + '·第' + s.index + '关', 145, 129, 24, '#ffe098')
+    script(this, (classic ? '经典' : '挑战') + '·第' + s.index + '关', 145, 129, 24, '#ffe098', 164)
     const opening = s.coreHigh ? s.coreHigh + ' 红 ' + (s.n - s.coreHigh) + ' 蓝起手' : '全蓝起手'
     this.text(
       classic

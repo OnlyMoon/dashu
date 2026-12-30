@@ -1,6 +1,6 @@
 import type { Game } from './model'
 import type { Brush } from './draw'
-import { categories } from './achievements'
+import { categories, milestones } from './achievements'
 import { court, control, script, panelHeading, sprite, jewel } from './dialogs'
 import { enter, phase, easeOut, glint, motes } from './ui-motion'
 
@@ -91,7 +91,7 @@ export class Album {
     c.restore()
     if (!unlocked) control(b, 'lock.png', 117, 178, 33)
     script(b, '九尾灵狐 · 紫绫', 260, 104, 18)
-    script(b, unlocked ? '全成就限定图鉴  ›' : '全成就达成后解锁灵狐', 260, 129, 13, purple)
+    script(b, unlocked ? '基础成就限定图鉴  ›' : '集齐24项基础成就解锁', 260, 129, 13, purple)
     script(b, '已解锁  ' + n + ' / ' + rows.length, 239, 158, 14)
     script(b, Math.floor((n / rows.length) * 100) + '%', 314, 158, 13, purple)
     bar(b, 194, 177, 133, 8, (easeOut(phase(age, 100, 680)) * n) / rows.length)
@@ -100,17 +100,17 @@ export class Album {
     if (unlocked) hit(195, 140, 296, 118, details)
     const elapsed = age === Infinity ? age : Math.min(age, Date.now() - this.changed)
     categories.forEach((label, i) => {
-      const x = 87 + 72 * i,
+      const x = 79 + 58 * i,
         active = this.group === i
       c.save()
       if (active) enter(c, x, 222, phase(elapsed, 0, 225), 0, 0, 0.88)
-      sprite(b, active ? 'primary.png' : 'secondary.png', x, 225, 71, 80)
+      sprite(b, active ? 'primary.png' : 'secondary.png', x, 225, 58, 76)
       if (active) b.text(label, x, 222, 14, '#fff1be')
       else script(b, label, x, 222, 14)
       c.restore()
-      hit(x, 222, 71, 40, () => this.filter(i, this.completed))
+      hit(x, 222, 58, 40, () => this.filter(i, this.completed))
     })
-    const category = rows.filter((a) => !this.group || a.group === this.group)
+    const category = this.group === 4 ? milestones(game.progress) : rows.filter((a) => !this.group || a.group === this.group)
     ;[false, true].forEach((done, i) => {
       const x = 123 + i * 144,
         active = this.completed === done
@@ -200,6 +200,6 @@ export function foxDetail(b: Brush, age: number, reveal: boolean) {
   }
   court(b, 'tag', 195, 620, 310, 83)
   script(b, '九尾灵狐 · 紫绫', 195, 620, 22, '#ffeca9')
-  b.text('全成就限定图鉴   ·   灵契仙录 24 / 24', 195, 669, 14)
+  b.text('基础成就限定图鉴   ·   灵契仙录 24 / 24', 195, 669, 14)
   b.text(reveal ? '轻触继续' : '轻触返回', 195, 719, 13)
 }

@@ -1,6 +1,6 @@
 import type { Game } from './model'
 
-export const categories = ['全部', '打书', '挑战', '技巧']
+export const categories = ['基础', '打书', '挑战', '技巧', '里程碑']
 export type Ledger = {
   books: number
   reds: number
@@ -58,7 +58,7 @@ export function recordBook(game: Game, win: boolean) {
     mark('core')
 }
 
-export function achievements(p: Progress, total: number) {
+export function achievements(p: Progress) {
   const l = p.ledger!
   const classic = Object.keys(p.classic).length
   const trials = Object.values(p.challenge)
@@ -94,8 +94,8 @@ export function achievements(p: Progress, total: number) {
   add(5, '灵诀小成', '通过 5 个不同经典关', classic, 5)
   add(4, '初入仙途', '首次通过挑战关', trials.length)
   add(6, '十境踏遍', '通过 10 个不同挑战关', trials.length, 10)
-  add(5, '仙途过半', '通过 50 个不同挑战关', trials.length, 50)
-  add(14, '灵境圆满', '通过全部挑战关', trials.length, total)
+  add(5, '五十境游', '通过 50 个不同挑战关', trials.length, 50)
+  add(14, '百境圆满', '通过 100 个不同挑战关', trials.length, 100)
   add(7, '星辉初照', '首次三星通过挑战关', l.triples)
   add(9, '三星无瑕', '累计三星通关 10 次', l.triples, 10)
   add(15, '星河入梦', '挑战关最佳星级合计 30 星', stars, 30)
@@ -109,4 +109,21 @@ export function achievements(p: Progress, total: number) {
   add(8, '守心如一', '挑战通关时保住全部开局核心', 'core')
   add(3, '双灵相护', '挑战通关时保住 2 个特殊', l.kept, 2)
   return rows
+}
+
+// These long-term records never gate the limited portrait.
+export function milestones(p: Progress) {
+  const classic = Object.keys(p.classic).length
+  const challenge = Object.keys(p.challenge).length
+  return [200, 1000, 2000, 3000].flatMap((target, i) =>
+    [classic, challenge].map((count, mode) => ({
+      group: 4,
+      icon: mode ? 14 : 0,
+      name: (mode ? '灵境' : '经典') + ' · ' + ['两百关', '千关', '两千关', '三千关'][i],
+      desc: '通过 ' + target + ' 个不同' + (mode ? '挑战' : '经典') + '关',
+      value: Math.min(count, target),
+      target,
+      done: count >= target,
+    })),
+  )
 }

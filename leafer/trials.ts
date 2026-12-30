@@ -118,7 +118,7 @@ export class TrialMap {
         size * 1.12,
         size * 0.95,
       )
-      script(b, n, x, y - 4, current ? 31 : 24, locked ? '#5f5069' : '#702f2e')
+      script(b, n, x, y - 4, current ? 31 : 24, locked ? '#5f5069' : '#702f2e', size * 0.62)
       if (locked) {
         control(b, 'lock.png', x, y + 18, 25)
         return
@@ -155,7 +155,7 @@ export class TrialMap {
     change(-1)
     change(1)
     sprite(b, 'primary.png', 195, height - 30, 144, 99)
-    b.text('第 ' + (this.page + 1) + ' / 10 章', 195, height - 32, 13)
+    b.text('第 ' + (this.page + 1) + ' / ' + stages.challengeChapters.length + ' 章', 195, height - 32, 13, '#fff', 'center', 109)
     c.restore()
   }
 }

@@ -4,7 +4,7 @@ import { trialScores } from './trials'
 import { spirit } from './spirits'
 import { portrait } from './victory-layers'
 import { Brush, cell, clamp, mix } from './draw'
-import { Game, stages } from './model'
+import { Game, stages, names } from './model'
 
 export const victory = 2300
 const ease = (t: number) => 1 - (1 - clamp(t)) ** 3
@@ -85,7 +85,7 @@ function results(b: Brush, game: Game, t: number, animated: boolean, height: num
   else {
     const stats = [
       ['本局用书', r.usedBooks],
-      ['最佳用书', game.best],
+      game.newlyUnlocked ? ['新解锁灵宠', names[game.newlyUnlocked]] : ['最佳用书', game.best],
       ['全红技能', r.pet.length + '/' + r.pet.length],
     ]
     for (const y of [546, 617]) {
@@ -105,7 +105,7 @@ function results(b: Brush, game: Game, t: number, animated: boolean, height: num
       c.save()
       enter(c, x, 584, phase(t, i * 0.14, 0.59), 10, 0, 0.75)
       b.text(label, x, 565, 12, '#f1d9ce')
-      b.text(value, x, 593, 24, i ? '#fff1c4' : '#ffcb5e')
+      b.text(value, x, 593, i === 1 && game.newlyUnlocked ? 17 : 24, i ? '#fff1c4' : '#ffcb5e')
       c.restore()
     })
   }
